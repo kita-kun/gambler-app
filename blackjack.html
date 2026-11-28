@@ -32,6 +32,7 @@ h1{font:900 clamp(28px,5vw,40px)/1.05 "Playfair Display",serif;margin:0;color:va
 .pill.cpu{border:1px dashed color-mix(in srgb,var(--brass) 50%,transparent);background:transparent}
 .check{display:flex;gap:10px;align-items:center;margin:10px 0 14px;font-size:15px;cursor:pointer;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--brass);flex:none}
 .roombar .btn{min-height:36px}
+body.spectating #betZone,body.spectating #chips,body.spectating .controls{display:none!important}
 .pill em{font-style:normal;color:var(--brass);font-size:12px;margin-left:4px}
 .arc{border:2px solid color-mix(in srgb,var(--brass) 55%,transparent);border-radius:50% 50% 0 0/40px 40px 0 0;border-bottom:0;padding:9px 8px 0;text-align:center;color:color-mix(in srgb,var(--brass) 80%,var(--ink));font-size:13px}
 .seat{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:14px}
@@ -150,6 +151,7 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
     <button class="btn" id="soloBtn">ひとりで遊ぶ</button>
     <div class="or">みんなで遊ぶ</div>
     <label class="field"><span>部屋の合言葉（同じ合言葉の人と同じテーブルになります）</span><input id="passIn" type="password" maxlength="40" autocomplete="off" placeholder="4文字以上"></label>
+    <label class="check"><input type="checkbox" id="specIn"> 観戦だけする（賭けずに見るだけ）</label>
     <button class="btn main" id="joinBtn">部屋に入る</button>
     <p class="err" id="err"></p>
     <p class="note">ひとりで遊ぶときのチップはほかのゲームと共通です。部屋のチップは部屋ごとに別です。</p>
@@ -171,7 +173,7 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
     <h3>配当</h3>
     <ul><li>勝ち：賭け金と同じ額をもらう</li><li>ブラックジャック（最初の2枚でAと10点札）：1.5倍</li><li>引き分け：賭け金は戻る</li><li>負け・バースト：賭け金を失う</li></ul>
     <h3>部屋での対戦</h3>
-    <ul><li>みんなそれぞれディーラーと勝負し、チップの多さを競います</li><li>自分の番は枠が光ります。45秒操作がないと自動でスタンド</li><li>ラウンド終了の15秒後に次のゲームへ進みます</li><li>途中で入った人は次のゲームから参加します</li><li>「CPUを入れる」にすると、4人に足りない席をCPUが埋めます（部屋ではホストの設定が使われます）</li></ul>
+    <ul><li>みんなそれぞれディーラーと勝負し、チップの多さを競います</li><li>自分の番は枠が光ります。45秒操作がないと自動でスタンド</li><li>ラウンド終了の15秒後に次のゲームへ進みます</li><li>途中で入った人は次のゲームから参加します</li><li>「観戦だけする」で入ると、賭けずにテーブル全員の手札を見ていられます（席・CPUの人数・ホストには数えません）</li><li>「CPUを入れる」にすると、4人に足りない席をCPUが埋めます（部屋ではホストの設定が使われます）</li></ul>
     <h3>キー操作（PC）</h3>
     <p>H：ヒット　S：スタンド　D：ダブル　Enter：配る・準備OK・次へ</p>
   </div>
@@ -276,9 +278,10 @@ function publicGame(g){if(!g)return null;const c=JSON.parse(JSON.stringify(g));i
 function publish(){if(mode==='multi'&&R&&hosting)R.presence({game:publicGame(G)}).catch(()=>{});render()}
 
 /* ---------- 部屋 ---------- */
-const players=()=>peers.filter(p=>p.presence&&p.presence.bj===1&&typeof p.presence.joined==='number').slice().sort((a,b)=>a.presence.joined-b.presence.joined||(a.peer<b.peer?-1:1));
+const spectators=()=>peers.filter(p=>p.presence&&p.presence.bj===1&&p.presence.spec===1);
+const players=()=>peers.filter(p=>p.presence&&p.presence.bj===1&&!p.presence.spec&&typeof p.presence.joined==='number').slice().sort((a,b)=>a.presence.joined-b.presence.joined||(a.peer<b.peer?-1:1));
 const hostPeer=()=>players()[0]||null;
-const isHost=()=>mode==='solo'||(mode==='multi'&&hostPeer()?.sameTab===true);
+const isHost=()=>mode==='solo'||(mode==='multi'&&!me.spec&&hostPeer()?.sameTab===true);
 const validGame=g=>g&&typeof g==='object'&&typeof g.id==='string'&&Array.isArray(g.dealer)&&Array.isArray(g.order)&&g.hands&&typeof g.hands==='object';
 function curGame(){
   if(mode==='solo')return publicGame(G);
@@ -286,7 +289,7 @@ function curGame(){
   if(isHost())return publicGame(G);
   const g=hostPeer()?.presence?.game;return validGame(g)?g:null;
 }
-function pushMe(){if(mode!=='multi'||!R)return;R.presence({bj:1,name:me.name,joined:me.joined,chips:me.chips,bet:me.bet,ready:me.ready,act:me.act}).catch(()=>{})}
+function pushMe(){if(mode!=='multi'||!R)return;R.presence({bj:1,spec:me.spec?1:null,name:me.name,joined:me.joined,chips:me.chips,bet:me.bet,ready:me.ready,act:me.act}).catch(()=>{})}
 function save(){ls.set(mode==='solo'?'bj-solo':'bj-room-'+roomKey,{chips:me.chips,wins:me.wins,losses:me.losses,bet:me.bet});if(mode==='solo')ls.set('gambler-chips',me.chips)}
 function loadChips(key){const s=ls.get(key);me.chips=s?.chips??START;me.wins=s?.wins||0;me.losses=s?.losses||0;me.bet=Math.min(s?.bet||0,me.chips)}
 
@@ -391,7 +394,7 @@ async function joinRoom(){
     roomKey=await hashPass(pass);
     R=await makePeerRoom(roomKey);
   }catch(e){$('err').textContent='部屋に接続できませんでした。インターネット接続を確認して、もう一度お試しください。';$('joinBtn').disabled=false;R=null;return}
-  me.name=name;ls.set('bj-name',name);cpuOn=$('cpuIn').checked;ls.set('tb-cpu',cpuOn);
+  me.name=name;ls.set('bj-name',name);cpuOn=$('cpuIn').checked;ls.set('tb-cpu',cpuOn);me.spec=$('specIn').checked;
   mode='multi';hosting=false;G=null;lastSeen=null;peers=[];seen={};
   Object.assign(me,{ready:'',act:null,actN:0,joined:null,applied:''});
   loadChips('bj-room-'+roomKey);
@@ -404,14 +407,14 @@ async function joinRoom(){
 function startSolo(){
   const name=$('nameIn').value.trim()||'あなた';
   me.name=name;if($('nameIn').value.trim())ls.set('bj-name',name);
-  mode='solo';myPid='me';hosting=true;seen={};
+  mode='solo';myPid='me';hosting=true;seen={};me.spec=false;
   loadChips('bj-solo');{const w=ls.get('gambler-chips');if(typeof w==='number')me.chips=w;me.bet=Math.min(me.bet,me.chips)}me.applied='';
   cpuOn=$('cpuIn').checked;ls.set('tb-cpu',cpuOn);
   G=newGame(1);ensureCpus();$('lobby').classList.add('hidden');render();
 }
 function leave(){
   if(R){try{unsubPeers&&unsubPeers();R.leave()}catch(e){}}
-  R=null;mode='lobby';G=null;hosting=false;peers=[];
+  R=null;mode='lobby';G=null;hosting=false;peers=[];me.spec=false;
   $('nameIn').value=me.name;$('lobby').classList.remove('hidden');render();
 }
 
@@ -466,11 +469,13 @@ function render(){
   $('myName').textContent=me.name?me.name+' さん':'';
   $('bal').textContent=fmt(me.chips);$('rec').textContent=`${me.wins}勝 ${me.losses}敗`;$('bet').textContent=fmt(me.bet);
   const multi=mode==='multi';
+  document.body.classList.toggle('spectating',multi&&!!me.spec);
   // 部屋のメンバー
   const bar=$('roomBar');bar.classList.toggle('hidden',mode==='lobby');
   if(mode!=='lobby'){const ps=multi?players():[],h=hostPeer(),cs=Object.values((g&&g.cpus)||{});
     bar.innerHTML=(multi?`<span>部屋のメンバー ${ps.length}人</span>`+ps.map(p=>`<span class="pill${p.sameTab?' me':''}">${esc(String(p.presence.name||'ゲスト').slice(0,12))} ${fmt(p.presence.chips)}${p===h?'<em>ホスト</em>':''}${p.sameTab?'<em>あなた</em>':''}</span>`).join(''):'')
       +cs.map(c=>`<span class="pill cpu">${esc(String(c.n||'CPU').slice(0,12))} ${fmt(c.chips)}</span>`).join('')
+      +spectators().map(p=>`<span class="pill" style="opacity:.8">${esc(p.sameTab?'あなた':String(p.presence.name||'ゲスト').slice(0,12))}<em>観戦</em></span>`).join('')
       +(isHost()?`<button class="btn mini" id="cpuBtn">CPU：${cpuOn?'あり':'なし'}</button>`:`<span>CPU：${g&&g.cpuOn?'あり':'なし'}</span>`);
     $('cpuBtn')&&($('cpuBtn').onclick=toggleCpu)}
   $('modeLine').textContent=multi&&connState?connState:multi?(isHost()?'あなたがホストです':'部屋で対戦中'):'ひとりで遊んでいます';
@@ -499,6 +504,7 @@ function render(){
   else if(!g){m=''}
   else if(g.phase==='bet'){
     if(me.chips<=0){m='チップがなくなりました';sub='下の「チップを1,000に戻す」で再開できます';cls='lose'}
+    else if(multi&&me.spec){m='観戦中';sub=players().length?'みんなが賭け金を決めています':'まだ遊んでいる人がいません'}
     else if(!multi){m='チップを置いて「配る」を押してください';sub='手札を21に近づけ、ディーラーより高ければ勝ち'}
     else if(host){const n=players().filter(p=>!p.sameTab&&p.presence.ready===readyKey(g)).length;m=`準備OK ${n}人`;sub='賭け金を決めて「配る」を押すと、準備OKの人と一緒に始まります'}
     else if(me.ready===readyKey(g)){m='準備OK！';sub=`ホスト（${String(hostPeer()?.presence?.name||'')}）が配るのを待っています`}

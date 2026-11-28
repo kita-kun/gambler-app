@@ -4,7 +4,7 @@ const Table=(()=>{
   const $=id=>document.getElementById(id);
   const SEATS=4,CPU_NAMES=['CPU ハル','CPU ナツ','CPU アキ'];
   let cfg=null,mode='lobby',R=null,peers=[],myPid='me',joined=null,connState='',local=null,lastSeen=null,hosting=false,roomKey='';
-  let myName=ls.get('bj-name')||'',mine={};
+  let myName=ls.get('bj-name')||'',mine={},spec=false,focus=null;
   let cpuOn=ls.get('tb-cpu');if(typeof cpuOn!=='boolean')cpuOn=true;
   const subs=[];
   const emit=()=>{paintBar();subs.forEach(f=>{try{f()}catch(e){console.error(e)}})};
@@ -78,12 +78,13 @@ const Table=(()=>{
   /* ---- 参加者・ホスト ---- */
   function humans(){
     if(mode!=='multi')return mode==='solo'?[{pid:myPid,name:myName,chips:Casino.chips(),me:true,p:mine}]:[];
-    return peers.filter(p=>p.presence.tb===1&&typeof p.presence.joined==='number')
+    return peers.filter(p=>p.presence.tb===1&&!p.presence.spec&&typeof p.presence.joined==='number')
       .sort((a,b)=>a.presence.joined-b.presence.joined||(a.peer<b.peer?-1:1))
       .map(p=>({pid:p.peer,name:String(p.presence.name||'ゲスト').slice(0,12),chips:Math.max(0,+p.presence.chips||0),me:p.sameTab,p:p.sameTab?mine:p.presence}));
   }
+  const spectators=()=>mode!=='multi'?[]:peers.filter(p=>p.presence.tb===1&&p.presence.spec===1).map(p=>({pid:p.peer,name:String(p.presence.name||'ゲスト').slice(0,12),me:p.sameTab}));
   const hostPid=()=>mode==='solo'?myPid:(humans()[0]?.pid||null);
-  const isHost=()=>mode==='solo'||(mode==='multi'&&hostPid()===myPid&&!!joined);
+  const isHost=()=>mode==='solo'||(mode==='multi'&&!spec&&hostPid()===myPid&&!!joined);
   function state(){
     if(mode==='lobby')return null;
     if(isHost())return local;
@@ -91,7 +92,7 @@ const Table=(()=>{
     return g&&typeof g==='object'&&cfg.valid(g)?g:null;
   }
   function publish(s){local=s;if(mode==='multi'&&R)R.presence({game:s});emit()}
-  function pushMe(){if(mode==='multi'&&R)R.presence({...mine,tb:1,name:myName,joined,chips:Casino.chips()})}
+  function pushMe(){if(mode==='multi'&&R)R.presence({...mine,tb:1,spec:spec?1:null,name:myName,joined,chips:Casino.chips()})}
   function setMine(patch){Object.assign(mine,patch);pushMe();emit()}
   function onPeers(ps){
     peers=ps;const m=ps.find(p=>p.sameTab);if(m)myPid=m.peer;
@@ -119,15 +120,34 @@ const Table=(()=>{
   function paintBar(){
     const bar=$('tbBar');if(!bar)return;
     if(mode==='lobby'){bar.innerHTML='';return}
-    const hs=humans(),cs=cpus(),hp=hostPid(),s=state();
-    const label=mode==='solo'?'ひとりで遊んでいます':connState||(isHost()?'あなたがホスト':'部屋で対戦中');
-    bar.innerHTML=`<span>${esc(label)}</span>`+hs.map(h=>`<span class="pill${h.me?' me':''}">${esc(h.me?'あなた':h.name)} ${fmt(h.me?Casino.chips():h.chips)}${mode==='multi'&&h.pid===hp?'<em>ホスト</em>':''}</span>`).join('')
-      +cs.map(c=>`<span class="pill cpu">${esc(c.name)} ${fmt(c.chips)}</span>`).join('')
+    const hs=humans(),cs=cpus(),hp=hostPid(),s=state(),sp=spectators();
+    document.body.classList.toggle('spectating',mode==='multi'&&spec);
+    if(focus&&!hs.some(h=>h.pid===focus&&!h.me)&&!cs.some(c=>c.pid===focus))focus=null;
+    if(!focus&&spec&&mode==='multi'&&hs.length)focus=hs[0].pid;
+    const label=mode==='solo'?'ひとりで遊んでいます':connState||(spec?'観戦中':isHost()?'あなたがホスト':'部屋で対戦中');
+    const fp=pid=>pid===focus?' focus':'';
+    bar.innerHTML=`<span>${esc(label)}</span>`+hs.map(h=>`<button type="button" class="pill${h.me?' me':''}${fp(h.pid)}" data-pid="${h.me?'':esc(h.pid)}" title="${h.me?'':'この人を観戦'}">${esc(h.me?'あなた':h.name)} ${fmt(h.me?Casino.chips():h.chips)}${mode==='multi'&&h.pid===hp?'<em>ホスト</em>':''}</button>`).join('')
+      +cs.map(c=>`<button type="button" class="pill cpu${fp(c.pid)}" data-pid="${esc(c.pid)}" title="この人を観戦">${esc(c.name)} ${fmt(c.chips)}</button>`).join('')
+      +sp.map(x=>`<span class="pill spec${x.me?' me':''}">${esc(x.me?'あなた':x.name)}<em>観戦</em></span>`).join('')
       +(isHost()?`<button class="btn mini" id="tbCpu">CPU：${cpuOn?'あり':'なし'}</button>`:`<span>CPU：${s&&s.cpuOn?'あり':'なし'}</span>`)
       +`<button class="btn mini" id="tbLeave">${mode==='solo'?'みんなで遊ぶ':'退出'}</button>`;
     $('tbCpu')&&($('tbCpu').onclick=toggleCpu);
     $('tbLeave').onclick=leave;
+    paintFocus();
   }
+  /* 観戦：名前をタップした人をフォロー */
+  function setFocus(pid){focus=pid&&pid!==myPid&&pid!==focus?pid:null;emit()}
+  function paintFocus(){
+    let fb=$('tbFocus');
+    if(!fb){fb=document.createElement('div');fb.id='tbFocus';fb.className='focusbar hidden';$('tbBar').after(fb)}
+    const t=focus&&mode!=='lobby'?[...humans(),...cpus()].find(x=>x.pid===focus):null;
+    fb.classList.toggle('hidden',!t);
+    if(!t){fb.innerHTML='';return}
+    const extra=cfg.focusExtra?cfg.focusExtra(focus):'';
+    fb.innerHTML=`<span class="eye"></span><b>${esc(t.name)}</b><span>さんを観戦中</span><span>チップ ${fmt(t.chips)}</span>${extra?`<span>${esc(extra)}</span>`:''}`+(spec?'<span class="hint">ほかの人の名前をタップで切り替え</span>':'<button type="button" class="btn mini" id="tbUnfocus">観戦をやめる</button>');
+    $('tbUnfocus')&&($('tbUnfocus').onclick=()=>setFocus(null));
+  }
+  document.addEventListener('click',e=>{const el=e.target.closest('#tbBar [data-pid],#tbSeats [data-pid]');if(!el||mode==='lobby')return;const pid=el.dataset.pid;if(pid)setFocus(pid)});
   function lobbyHTML(){return `<div class="overlay" id="tbLobby"><div class="panel">
     <h2>${esc(cfg.title)}</h2><p class="sub">ひとりでも、合言葉を決めてみんなでも遊べます。<br><a href="./" style="color:var(--brass)">← ゲーム一覧に戻る</a></p>
     <label class="field"><span>あなたの名前</span><input id="tbName" maxlength="12" autocomplete="nickname" placeholder="例：たろう"></label>
@@ -135,18 +155,20 @@ const Table=(()=>{
     <button class="btn wide" id="tbSolo">ひとりで遊ぶ</button>
     <div class="or">みんなで遊ぶ</div>
     <label class="field"><span>部屋の合言葉（同じ合言葉の人と同じテーブルになります）</span><input id="tbPass" type="password" maxlength="40" autocomplete="off" placeholder="4文字以上"></label>
+    <label class="check"><input type="checkbox" id="tbSpecIn"> 観戦だけする（賭けずに見るだけ）</label>
     <button class="btn main wide" id="tbJoin">部屋に入る</button>
     <p class="err" id="tbErr"></p>
+    <p class="note">部屋では参加者の名前をタップすると、その人の画面（賭けた場所や結果）を観戦できます。</p>
     <p class="note">一緒に遊ぶ人にこのページのURLを送り、同じ合言葉を入れてもらってください。登録は不要です。最初に入った人がホストになり、CPUの有無もホストの設定で決まります。チップは全ゲーム共通です。</p>
     <p class="note"><button class="btn mini" id="tbRules">ルールを見る</button></p></div></div>`}
   async function hashPass(p){
     try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(cfg.game+':'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40)}
     catch(e){let h=5381;for(const ch of cfg.game+':'+p)h=((h*33)^ch.codePointAt(0))>>>0;return h.toString(16)}
   }
-  function readLobby(){myName=$('tbName').value.trim();cpuOn=$('tbCpuIn').checked;ls.set('tb-cpu',cpuOn);if(myName)ls.set('bj-name',myName)}
+  function readLobby(){myName=$('tbName').value.trim();cpuOn=$('tbCpuIn').checked;ls.set('tb-cpu',cpuOn);if(myName)ls.set('bj-name',myName);spec=$('tbSpecIn').checked}
   function solo(){
     readLobby();if(!myName)myName='あなた';
-    mode='solo';myPid='me';hosting=true;mine={};joined=1;
+    mode='solo';myPid='me';hosting=true;mine={};joined=1;spec=false;focus=null;
     local=cfg.initState(null);ensureCpus(local);
     $('tbLobby').classList.add('hidden');emit();
   }
@@ -157,14 +179,14 @@ const Table=(()=>{
     err.textContent='部屋に接続しています…';$('tbJoin').disabled=true;
     try{if(typeof Peer!=='function')throw 0;roomKey=await hashPass(pass);R=await makePeerRoom(roomKey)}
     catch(e){err.textContent='部屋に接続できませんでした。インターネット接続を確認して、もう一度お試しください。';$('tbJoin').disabled=false;R=null;return}
-    mode='multi';hosting=false;local=null;lastSeen=null;peers=[];mine={};joined=null;myPid='?';
+    mode='multi';hosting=false;local=null;lastSeen=null;peers=[];mine={};joined=null;myPid='?';focus=null;
     R.onPeers(onPeers);pushMe();
     setTimeout(()=>{if(mode!=='multi')return;const js=humans().filter(h=>!h.me).map(h=>+h.p.joined||0);joined=Math.max(Date.now(),...js.map(j=>j+1));pushMe();onPeers(peers)},1500);
     $('tbLobby').classList.add('hidden');$('tbJoin').disabled=false;err.textContent='';emit();
   }
   function leave(){
     if(R)try{R.leave()}catch(e){}
-    R=null;mode='lobby';local=null;hosting=false;peers=[];connState='';
+    R=null;mode='lobby';local=null;hosting=false;peers=[];connState='';focus=null;document.body.classList.remove('spectating');
     $('tbName').value=myName;$('tbCpuIn').checked=cpuOn;$('tbLobby').classList.remove('hidden');emit();
   }
 
@@ -213,14 +235,15 @@ const Table=(()=>{
     function paintOthers(s){
       document.querySelectorAll('.ob').forEach(e=>e.remove());
       if(!s||mode==='lobby'||o.showOthers===false)return;
-      const cm=colorMap(s),list=[];
+      const cm=colorMap(s);let list=[];
       if(s.phase==='result')for(const[pid,st]of Object.entries(s.seats))if(pid!==myPid)list.push({pid,name:String(st.n||''),bets:st.bets});
       if(s.phase==='bet'&&mode==='multi')for(const h of humans())if(!h.me&&okBets(h.p.bets))list.push({pid:h.pid,name:h.name,bets:h.p.bets});
+      if(focus)list=list.filter(e=>e.pid===focus);
       for(const e of list)for(const[id,v]of Object.entries(e.bets||{})){
         if(!/^[a-z0-9]{1,12}$/.test(id)||!(v>0))continue;
         const el=document.querySelector(`[data-bet="${id}"]`);if(!el)continue;
         let box=el.querySelector(':scope>.ob');if(!box){box=document.createElement('span');box.className='ob';el.appendChild(box)}
-        const i=document.createElement('i');i.style.setProperty('--c',cm[e.pid]||'#888');i.textContent=([...e.name.replace(/^CPU\s*/,'')][0]||'?')+(v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':v);i.title=`${e.name} ${fmt(v)}`;box.appendChild(i);
+        const i=document.createElement('i');i.style.setProperty('--c',cm[e.pid]||'#888');i.textContent=([...e.name.replace(/^CPU\s*/,'')][0]||'?')+(v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':v);i.title=`${e.name} ${fmt(v)}`;if(focus)i.className='f';box.appendChild(i);
       }
     }
 
@@ -243,12 +266,13 @@ const Table=(()=>{
       if(!s||mode==='lobby')return '';
       const meP=myPid;
       const cm=colorMap(s),dot=pid=>pid===meP?'':`<i class="dot" style="--c:${cm[pid]||'#888'}"></i>`;
-      if(s.phase==='result'&&busy)return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}"><b>${dot(pid)}${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span>結果は…</span></div>`).join('');
-      if(s.phase==='result')return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}"><b>${dot(pid)}${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span class="${st.net>0?'win':st.net<0?'lose':''}">${st.net>0?'+':st.net<0?'−':'±'}${fmt(Math.abs(+st.net||0))}</span></div>`).join('');
+      const fc=pid=>pid===focus?' focus':'',dp=pid=>pid===meP?'':` data-pid="${esc(pid)}"`;
+      if(s.phase==='result'&&busy)return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}${fc(pid)}"${dp(pid)}><b>${dot(pid)}${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span>結果は…</span></div>`).join('');
+      if(s.phase==='result')return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}${fc(pid)}"${dp(pid)}><b>${dot(pid)}${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span class="${st.net>0?'win':st.net<0?'lose':''}">${st.net>0?'+':st.net<0?'−':'±'}${fmt(Math.abs(+st.net||0))}</span></div>`).join('');
       const k=key(s);
       return humans().map(h=>{const r=mode==='solo'?'':h.pid===hostPid()?'ホスト':h.p.ready===k?'準備OK':'賭け中';
-        return `<div class="s${h.me?' me':''}"><b>${dot(h.pid)}${esc(h.me?'あなた':h.name)}</b><span>賭け ${fmt(h.me?o.board.total():sum(h.p.bets))}</span><span class="${r==='準備OK'?'win':''}">${r}</span></div>`}).join('')
-        +cpus(s).map(c=>`<div class="s cpu"><b>${dot(c.pid)}${esc(c.name)}</b><span>${fmt(c.chips)}</span><span>CPU</span></div>`).join('');
+        return `<div class="s${h.me?' me':''}${fc(h.pid)}"${dp(h.pid)}><b>${dot(h.pid)}${esc(h.me?'あなた':h.name)}</b><span>賭け ${fmt(h.me?o.board.total():sum(h.p.bets))}</span><span class="${r==='準備OK'?'win':''}">${r}</span></div>`}).join('')
+        +cpus(s).map(c=>`<div class="s cpu${fc(c.pid)}"${dp(c.pid)}><b>${dot(c.pid)}${esc(c.name)}</b><span>${fmt(c.chips)}</span><span>CPU</span></div>`).join('');
     }
     function ui(){
       const s=state();
@@ -262,11 +286,13 @@ const Table=(()=>{
       o.ui&&o.ui({busy,phase:s?.phase});
       if(!busy&&s&&s.phase==='bet'&&mode==='multi'&&Date.now()-resultAt>7000){
         const n=humans().filter(h=>!h.me&&h.p.ready===key(s)).length;
-        if(host)o.status(`準備OK ${n}人`,'自分も賭けて「'+o.startLabel+'」で始めます（準備OKの人が揃ったら自動で始まります）');
+        if(spec){}
+        else if(host)o.status(`準備OK ${n}人`,'自分も賭けて「'+o.startLabel+'」で始めます（準備OKの人が揃ったら自動で始まります）');
         else if(mine.ready===key(s))o.status('準備OK！','ホストが始めるのを待っています');
         else o.status('チップを置いて「準備OK」を押してください','全員の準備ができたら始まります');
       }
-      if(!s&&mode==='multi')o.status('部屋に接続しています…','ホストの準備を待っています');
+      if(spec&&mode==='multi'&&!busy&&s&&s.phase==='bet'&&Date.now()-resultAt>7000)o.status('観戦中','名前をタップすると、その人の賭けた場所を大きく表示します');
+      if(!s&&mode==='multi')o.status(spec?'観戦の準備中…':'部屋に接続しています…',spec&&!humans().length?'まだ遊んでいる人がいません':'ホストの準備を待っています');
     }
     // 準備OKが揃ったら（または最初の準備OKから25秒で）自動スタート
     setInterval(()=>{
@@ -278,10 +304,14 @@ const Table=(()=>{
       if(!firstReady)firstReady=Date.now();
       if(ready.length===others.length&&o.board.total()>0||Date.now()-firstReady>25000)start();
     },1000);
+    cfg.focusExtra=pid=>{const s=state();if(!s)return '';
+      if(s.phase==='result'&&s.seats[pid]){const st=s.seats[pid];return busy?`賭け ${fmt(sum(st.bets))}`:`賭け ${fmt(sum(st.bets))} → ${st.net>0?'+':st.net<0?'−':'±'}${fmt(Math.abs(+st.net||0))}`}
+      const h=humans().find(x=>x.pid===pid);if(h&&okBets(h.p.bets))return `賭け ${fmt(sum(h.p.bets))}${h.p.ready===key(s)?'（準備OK）':''}`;
+      return s.phase==='result'?'このゲームは不参加':'まだ賭けていません'};
     o.startBtn.onclick=start;o.readyBtn.onclick=toggleReady;
     subs.push(onState);
     return{start:()=>isHost()?start():toggleReady(),busy:()=>busy};
   }
 
-  return{init,round,state,publish,isHost,humans,cpus,ensureCpus,myPid:()=>myPid,mode:()=>mode,name:()=>myName,setMine,mine:()=>mine,onChange:f=>subs.push(f),cpuOn:()=>cpuOn,rid};
+  return{init,round,state,publish,isHost,humans,cpus,ensureCpus,focus:()=>focus,setFocus,spectating:()=>mode==='multi'&&spec,myPid:()=>myPid,mode:()=>mode,name:()=>myName,setMine,mine:()=>mine,onChange:f=>subs.push(f),cpuOn:()=>cpuOn,rid};
 })();

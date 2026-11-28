@@ -124,7 +124,7 @@ const Fx=(()=>{
     b.onclick=()=>{muted=!muted;try{localStorage.setItem('fx-muted',muted?'1':'0')}catch(e){}paint();if(!muted)sounds.coin()};
     paint();return b;
   }
-  function addMute(){const host=document.querySelector('.brand');if(host&&!host.querySelector('.fx-mute'))host.appendChild(muteButton())}
+  function addMute(){mount();const host=document.querySelector('.brand');if(host&&!host.querySelector('.fx-mute'))host.appendChild(muteButton())}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addMute);else addMute();
   return{win,reach,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
 })();
