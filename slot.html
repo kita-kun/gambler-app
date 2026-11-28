@@ -62,6 +62,24 @@
 .specwrap .lines{inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
 .specres{text-align:center;margin:8px 0 0;font-weight:700;min-height:1.5em}
 body.spectating .cabinet{display:none}
+.leftcol{display:flex;flex-direction:column;gap:14px;min-width:0}
+.battle{width:100%;background:rgba(0,0,0,.28);border:2px solid var(--brass);border-radius:18px;padding:14px 16px}
+.battle h2{margin:0 0 6px;font:900 22px "Playfair Display",serif;color:var(--brass);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.battle h2 small{font:700 14px "Zen Kaku Gothic New",sans-serif;color:var(--ink)}
+.battle p{margin:4px 0;font-size:14px;color:var(--muted)}
+.bt-set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.bt-set .bb{min-width:64px}
+.bt-set .amt{width:90px}
+.bt-me{font-weight:700;color:#f7d774;font-size:16px}
+.rank{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
+.rank td{padding:6px 6px;border-bottom:1px solid var(--line)}
+.rank td:first-child{width:2.2em;font:900 18px "Playfair Display",serif;color:var(--brass)}
+.rank td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rank tr.me td{background:rgba(217,178,95,.14)}
+.rank tr.top td{color:#f7d774}
+.rank .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);margin-top:4px;overflow:hidden}
+.rank .bar i{display:block;height:100%;background:var(--brass)}
+.crown{font:900 clamp(22px,5vw,30px) "Zen Kaku Gothic New",sans-serif;color:#f7d774;text-align:center;margin:6px 0}
 .others h2{margin:0 0 8px;font-size:14px;color:var(--muted);text-align:center}
 .mini3{display:flex;gap:2px;margin:4px 0}.mini3 svg{width:24px;height:24px;background:#fbf8ef;border-radius:4px;padding:2px}
 @media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
@@ -85,6 +103,7 @@ body.spectating .cabinet{display:none}
     <p class="specres" id="specRes"></p>
   </section>
   <section class="stage">
+    <div class="leftcol">
     <div class="cabinet" id="cab">
       <div class="marquee">LUCKY 7</div>
       <div class="reels" id="reels">
@@ -101,6 +120,9 @@ body.spectating .cabinet{display:none}
       <div class="betrow" id="betrow"><span>1回の賭け</span></div>
       <div class="lever"><button class="btn main" id="spin">回す<small>Space</small></button></div>
     </div>
+    <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>横3本・斜め2本の5ラインのどこかに3つそろえば当たり</small></p></div>
+    <section class="battle hidden" id="battle" aria-live="polite"></section>
+    </div>
     <aside class="pay">
       <h2>配当表</h2>
       <table id="paytable"></table>
@@ -108,7 +130,6 @@ body.spectating .cabinet{display:none}
     </aside>
   </section>
 
-  <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>横3本・斜め2本の5ラインのどこかに3つそろえば当たり</small></p></div>
   <section class="others" id="othersBox"><h2>テーブルのみんな（名前をタップで観戦）</h2><div class="seatlist" id="tbSeats"></div></section>
 
   <div class="dock">
@@ -126,7 +147,7 @@ body.spectating .cabinet{display:none}
     <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷5）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの左から1つ・2つ並ぶだけでも当たり</li><li>例：500賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
     <h3>みんなで遊ぶ・CPU</h3>
-    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li><li>名前をタップすると、その人の台が上に出て、回転や当たりをそのまま観戦できます。「観戦だけする」で入ると自分は回さずに見るだけになります</li></ul>
+    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li><li><b>対戦</b>：ホストがターン数（5・10・20や好きな数）を決めて「対戦開始」。参加者（CPUを含む）がそれぞれ決めた回数だけ回し、チップをいちばん増やした人が優勝です。全員が回し終わると結果発表。ホストは途中で「対戦を終える」こともできます。対戦開始後に入った人は観戦になります</li><li>名前をタップすると、その人の台が上に出て、回転や当たりをそのまま観戦できます。「観戦だけする」で入ると自分は回さずに見るだけになります</li></ul>
   </div>
 </div>
 
@@ -186,14 +207,17 @@ function ui(){
   document.querySelectorAll('.bb').forEach(b=>{b.classList.toggle('on',preset&&+b.dataset.v===bet);b.disabled=busy||+b.dataset.v>Casino.chips()});
   $('amt').classList.toggle('on',!preset);if(!preset&&document.activeElement!==$('amt'))$('amt').value=bet;
   $('amt').disabled=busy;$('maxb').disabled=busy||Casino.chips()<=0;
-  $('spin').textContent='';$('spin').append(`回す（${fmt(bet)}）`);
-  $('spin').disabled=busy||bet>Casino.chips();
+  const bt=typeof myBattle==='function'?myBattle():null,inB=bt&&bt.phase==='play'&&isPart(bt);
+  const left=inB?Math.max(0,bt.turns-myBt.spins):0;
+  $('spin').textContent='';$('spin').append(inB?(left?`回す（${fmt(bet)}）残り${left}`:'回し終わりました'):`回す（${fmt(bet)}）`);
+  $('spin').disabled=busy||bet>Casino.chips()||(inB&&!left);
 }
 function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function spin(){
   if(busy)return;
+  {const b=myBattle();if(b&&b.phase==='play'&&isPart(b)&&myBt.spins>=b.turns){say('あなたは回し終わりました','ほかの人が終わるのを待っています');return}}
   if(bet>Casino.chips()){say('チップが足りません','下の「チップを1,000に戻す」で再開できます','lose');return}
   busy=true;stake=bet;ui();
   Casino.add(-stake);
@@ -238,8 +262,9 @@ function finish(grid){
     if(net>0){$('cab').classList.add('party');Fx.win({net,stake,jackpot,label:wins.length>1?`${wins.length}ライン同時！`:`${wins[0].name}で${NAMES[PAY[wins[0].i][0]]}`,from:$('reels')})}
     say(`${wins.length}ライン当たり！　${net>=0?'+':'−'}${fmt(Math.abs(net))}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,net>=0?'win':'');
   }else say(`ハズレ　−${fmt(stake)}`,'もう一度どうぞ','lose');
-  Table.setMine({last:{s:grid.map(c=>c[1]),g:grid,l:wins.map(w=>w.id),w:back,b:stake,n:wins.length,t:Date.now()}});
-  busy=false;ui();
+  const patch={last:{s:grid.map(c=>c[1]),g:grid,l:wins.map(w=>w.id),w:back,b:stake,n:wins.length,t:Date.now()}};
+  {const b=myBattle();if(b&&b.phase==='play'&&isPart(b)&&myBt.id===b.id&&myBt.spins<b.turns){myBt={...myBt,spins:myBt.spins+1,net:myBt.net+back-stake};patch.bt=myBt}}
+  busy=false;Table.setMine(patch);ui();
 }
 /* みんな・CPU */
 const SYMKEYS=Object.keys(SVG);
@@ -252,7 +277,52 @@ function renderOthers(){
   $('tbSeats').innerHTML=hs.map(h=>`<div class="s${h.me?' me':''}${h.pid===f?' focus':''}"${h.me?'':` data-pid="${esc(h.pid)}"`}><b>${esc(h.me?'あなた':h.name)}</b><span>${fmt(h.me?Casino.chips():h.chips)}</span>${lastHTML(h.me?Table.mine().last:h.p.last)}</div>`).join('')
     +cs.map(c=>`<div class="s cpu${c.pid===f?' focus':''}" data-pid="${esc(c.pid)}"><b>${esc(c.name)}</b><span>${fmt(c.chips)}</span>${lastHTML(c.v.last)}</div>`).join('');
 }
-Table.init({game:'slot',title:'Slot',initState:prev=>({id:Table.rid(),cpus:prev?.cpus||{},cpuOn:Table.cpuOn()}),valid:g=>typeof g.id==='string'});
+Table.init({game:'slot',title:'Slot',initState:prev=>({id:Table.rid(),cpus:prev?.cpus||{},cpuOn:Table.cpuOn(),battle:prev?.battle||null}),valid:g=>typeof g.id==='string'});
+/* ---- 対戦：ホストがターン数を決め、決めた回数で増やしたチップを競う ---- */
+let myBt={id:'',spins:0,net:0},seenDone='',turnsPick=Math.min(100,Math.max(1,Math.floor(+Casino.ls.get('slot-turns')||10)));
+const btOf=s=>{const b=s&&s.battle;return b&&typeof b==='object'&&typeof b.id==='string'&&b.turns>=1&&b.turns<=100&&Array.isArray(b.parts)&&(b.phase==='play'||b.phase==='done')?b:null};
+function myBattle(){const b=btOf(Table.state());if(b&&b.phase==='play'&&isPart(b)&&myBt.id!==b.id){myBt={id:b.id,spins:0,net:0};Table.setMine({bt:myBt})}return b}
+const isPart=b=>!!b&&b.parts.some(p=>p.pid===Table.myPid());
+function standings(b){
+  if(b.phase==='done'&&Array.isArray(b.final))return b.final;
+  const hs=Table.humans(),cs=(Table.state()||{}).cpus||{};
+  return b.parts.map(p=>{let spins=0,net=0,gone=false;
+    if(p.cpu){const c=(b.cpu||{})[p.pid]||{};spins=+c.spins||0;net=+c.net||0;gone=!cs[p.pid]}
+    else{const h=hs.find(x=>x.pid===p.pid);if(!h)gone=true;else{const t=h.me?myBt:h.p.bt;if(t&&t.id===b.id){spins=Math.min(b.turns,Math.max(0,+t.spins||0));net=Math.round(+t.net||0)}}}
+    return{pid:p.pid,name:String(p.name||'').slice(0,12),cpu:!!p.cpu,spins,net,gone}}).sort((x,y)=>y.net-x.net||y.spins-x.spins);
+}
+function startBattle(){
+  const s=Table.state();if(!Table.isHost()||!s)return;
+  const b0=btOf(s);if(b0&&b0.phase==='play')return;
+  Table.ensureCpus(s);
+  const parts=[...Table.humans().map(h=>({pid:h.pid,name:h.me?Table.name():h.name})),...Table.cpus(s).map(c=>({pid:c.pid,name:c.name,cpu:true}))];
+  const cpu={};parts.filter(p=>p.cpu).forEach(p=>cpu[p.pid]={spins:0,net:0});
+  Table.publish({...s,battle:{id:Table.rid(),turns:turnsPick,phase:'play',parts,cpu,at:Date.now()}});
+}
+function endBattle(){const s=Table.state(),b=btOf(s);if(!Table.isHost()||!b||b.phase!=='play')return;Table.publish({...s,battle:{...b,phase:'done',final:standings(b).map(({gone,...r})=>({...r,gone}))}})}
+function checkEnd(){const s=Table.state(),b=btOf(s);if(!Table.isHost()||!b||b.phase!=='play')return;const st=standings(b);if(st.every(r=>r.gone||r.spins>=b.turns))endBattle()}
+function renderBattle(){
+  const box=$('battle');if(Table.mode()==='lobby'){box.classList.add('hidden');return}
+  box.classList.remove('hidden');
+  const s=Table.state(),b=btOf(s),host=Table.isHost(),me=Table.myPid();
+  const setHTML=host?`<div class="bt-set"><span>ターン数</span>${[5,10,20].map(n=>`<button class="bb${turnsPick===n?' on':''}" data-turns="${n}">${n}</button>`).join('')}<input class="amt${[5,10,20].includes(turnsPick)?'':' on'}" id="btIn" type="number" inputmode="numeric" min="1" max="100" placeholder="入力" value="${[5,10,20].includes(turnsPick)?'':turnsPick}" aria-label="ターン数を入力"><button class="btn main mini" id="btStart">${b&&b.phase==='done'?'もう一度対戦':'対戦開始'}（${turnsPick}ターン）</button></div>`:'';
+  const rows=(list,turns)=>`<table class="rank">${list.map((r,i)=>`<tr class="${r.pid===me?'me':''}${i===0&&b.phase==='done'?' top':''}"><td>${i+1}</td><td>${esc(r.pid===me?'あなた':r.name)}${r.gone?'（離脱）':''}<div class="bar"><i style="width:${Math.round(100*r.spins/turns)}%"></i></div></td><td class="n">${r.spins}/${turns}</td><td class="n ${r.net>0?'win':r.net<0?'lose':''}">${r.net>0?'+':r.net<0?'−':'±'}${fmt(Math.abs(r.net))}</td></tr>`).join('')}</table>`;
+  if(!b){box.innerHTML=`<h2>スロット対戦<small>決めたターン数で、いちばんチップを増やした人が優勝</small></h2>`+(host?setHTML:`<p>ホストがターン数を決めて対戦を始めると、ここに順位が出ます。</p>`);}
+  else if(b.phase==='play'){
+    const st=standings(b),left=isPart(b)?Math.max(0,b.turns-myBt.spins):null;
+    box.innerHTML=`<h2>対戦中<small>全${b.turns}ターン</small></h2>`+(left===null?'<p>この対戦には参加していません（観戦中）</p>':`<p class="bt-me">${left?`あなた：残り ${left} ターン`:'あなたは回し終わりました。ほかの人を待っています'}</p>`)+rows(st,b.turns)+(host?'<div class="bt-set"><button class="btn mini" id="btEnd">対戦を終える</button></div>':'');
+  }else{
+    const st=standings(b),w=st[0];
+    box.innerHTML=`<h2>結果発表<small>全${b.turns}ターン</small></h2>`+(w?`<div class="crown">優勝　${esc(w.pid===me?'あなた':w.name)}　${w.net>0?'+':w.net<0?'−':'±'}${fmt(Math.abs(w.net))}</div>`:'')+rows(st,b.turns)+(host?setHTML:'<p>ホストが次の対戦を始めるのを待っています</p>');
+    if(seenDone!==b.id){seenDone=b.id;
+      if(w&&w.pid===me){Fx.burst(120,{confetti:true,spread:1.4});Fx.sound('mega');say('優勝！','おめでとうございます','win')}
+      else if(isPart(b)){const my=st.findIndex(r=>r.pid===me);Fx.sound('win');say(`対戦終了　${my+1}位`,`優勝は ${w?w.name:''}`)}}
+  }
+  box.querySelectorAll('[data-turns]').forEach(x=>x.onclick=()=>{turnsPick=+x.dataset.turns;Casino.ls.set('slot-turns',turnsPick);renderBattle()});
+  const inp=$('btIn');if(inp)inp.onchange=()=>{const v=Math.floor(+inp.value);if(v>=1&&v<=100){turnsPick=v;Casino.ls.set('slot-turns',v)}renderBattle()};
+  $('btStart')&&($('btStart').onclick=startBattle);$('btEnd')&&($('btEnd').onclick=endBattle);
+}
+Table.onChange(()=>{myBattle();if(document.activeElement!==$('btIn'))renderBattle();checkEnd();ui()});
 Table.onChange(renderOthers);
 /* 観戦：フォロー中の人の台を回して見せる */
 let specKey='',specTimer=null;
@@ -294,12 +364,18 @@ Table.onChange(renderSpec);
 setInterval(()=>{
   if(!Table.isHost())return;const s=Table.state();if(!s)return;
   let ch=Table.ensureCpus(s);
-  for(const c of Table.cpus(s)){if(Math.random()>.55)continue;
+  const b=btOf(s),bp=b&&b.phase==='play'?b:null;
+  for(const c of Table.cpus(s)){
+    const rec=bp&&bp.cpu&&bp.cpu[c.pid];
+    if(rec&&rec.spins>=bp.turns)continue;
+    if(Math.random()>(rec?.85:.55))continue;
     const v=s.cpus[c.pid],b=Math.min(v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
     const g=newGrid(),{wins,back}=evalGrid(g,b);
-    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,t:Date.now()};ch=true}
+    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,t:Date.now()};ch=true;
+    if(rec){rec.spins++;rec.net+=back-b}}
   if(ch)Table.publish({...s});
-},3500);
+  checkEnd();
+},2800);
 $('spin').onclick=spin;
 document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)&&document.getElementById('tbLobby').classList.contains('hidden')){e.preventDefault();spin()}});
 Casino.initPage({onReset:ui});Casino.onChips(ui);
