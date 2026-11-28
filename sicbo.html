@@ -43,9 +43,11 @@
     <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Sic Bo</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
     <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>賭け</span><b id="total">0</b></div>
   </header>
+  <div class="roombar" id="tbBar"></div>
 
   <div class="dome" id="dome"></div>
   <div class="sum" id="sumLine">合計 <b id="sum">–</b></div>
+  <div class="seatlist" id="tbSeats"></div>
   <div class="msg" aria-live="polite"><p id="msg">チップを選んで、盤に置いてください<small>まずは「大」か「小」がおすすめ</small></p></div>
 
   <section class="sec"><h2>大小・奇数偶数（ゾロ目は負け）</h2><div class="grid g5" id="r1"></div></section>
@@ -61,6 +63,7 @@
       <button class="btn" id="clear">クリア</button>
       <button class="btn" id="rebet">同じ賭け</button>
       <button class="btn main" id="roll">振る<small>Enter</small></button>
+      <button class="btn main hidden" id="ready">準備OK<small>Enter</small></button>
     </div>
     <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
   </div>
@@ -82,10 +85,14 @@
       <tr><td>1つの目：1個出る／2個／3個</td><td>1／2／3倍</td></tr>
     </table>
     <p>大・小・奇数・偶数は、3つ同じ目（ゾロ目）が出ると負けになります。</p>
+    <h3>みんなで遊ぶ・CPU</h3>
+    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>最初に入った人がホスト。ほかの人は賭けて「準備OK」、ホストが始めます（全員そろうか、最初の準備OKから25秒で自動スタート）</li><li>全員が同じ結果で勝負し、それぞれの勝ち負けが表示されます</li><li>「CPUを入れる」にすると、4人に足りない席をCPUが埋めます。ホストは上のボタンで切り替えられます</li></ul>
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="assets/casino.js"></script>
+<script src="assets/table.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -125,40 +132,42 @@ function hits(d){return [...document.querySelectorAll('[data-bet]')].filter(el=>
 const board=Casino.Board({chipsEl:$('chips'),onChange:ui});
 board.onFlash(t=>say(t,'','lose'));
 function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
-function ui(){
+function ui(st){
+  if(st)busy=st.busy;
   $('total').textContent=fmt(board.total());
   const none=board.total()===0;
-  $('roll').disabled=busy||none;$('undo').disabled=busy||none;$('clear').disabled=busy||none;
+  $('undo').disabled=busy||none;$('clear').disabled=busy||none;
   $('rebet').disabled=busy||!none||!board.canRebet();
 }
 const r6=()=>{const a=new Uint32Array(1);if(crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*2**32;return a[0]%6+1};
+const rnd=k=>Math.floor(Math.random()*k);
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function roll(){
-  if(busy||board.total()===0)return;
-  if(board.total()>Casino.chips()){say('チップが足りません','','lose');return}
-  busy=true;board.lock(true);board.commit();ui();
+const netOf=(bets,d)=>Object.entries(bets).reduce((a,[id,v])=>{const m=mult(id,d);return a+(m>0?v*m:-v)},0);
+function play(final){return new Promise(res=>{
   document.querySelectorAll('.spot.hit').forEach(s=>s.classList.remove('hit'));
   say('サイコロを振っています…');$('sum').textContent='–';
-  const final=[r6(),r6(),r6()];
-  if(reduce()){dice=final;finish();return}
-  let t=0;timer=setInterval(()=>{dice=[r6(),r6(),r6()];paintDice(true);if((t+=90)>=1300){clearInterval(timer);dice=final;finish()}},90);
+  const done=()=>{dice=final;paintDice(false);$('sum').textContent=final[0]+final[1]+final[2];hits(final).forEach(el=>el.classList.add('hit'));res()};
+  if(reduce()){done();return}
+  let t=0;clearInterval(timer);timer=setInterval(()=>{dice=[r6(),r6(),r6()];paintDice(true);if((t+=90)>=1300){clearInterval(timer);done()}},90);
+})}
+function cpuBets(chips){
+  const opts=['big','small','big','small','odd','even','s'+(4+rnd(14)),'n'+(1+rnd(6)),'d'+(1+rnd(6)),'any3'];
+  const b={},k=1+rnd(2);
+  for(let i=0;i<k;i++){const id=opts[rnd(opts.length)],v=[10,10,50,100][rnd(4)];if(Object.values(b).reduce((a,x)=>a+x,0)+v<=chips)b[id]=(b[id]||0)+v}
+  return b;
 }
-function finish(){
-  paintDice(false);
-  const d=dice,s=d[0]+d[1]+d[2],trip=d[0]===d[1]&&d[1]===d[2];
-  $('sum').textContent=s;
-  let net=0,won=0;
-  for(const[id,v]of Object.entries(board.bets)){const m=mult(id,d);if(m>0){net+=v*m;won++}else net-=v}
-  Casino.add(net);
-  hits(d).forEach(el=>el.classList.add('hit'));
-  const kind=trip?'ゾロ目！':s<=10?'小':'大';
-  say(`${d.join('・')}　合計${s}（${kind}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,won?`当たり ${won}か所`:'当たりはありませんでした',net>0?'win':net<0?'lose':'');
-  board.clear();busy=false;board.lock(false);ui();
-}
-$('roll').onclick=roll;$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();roll()}});
-Casino.initPage({onReset:()=>{board.render();ui()}});Casino.onChips(ui);
+Table.init({game:'sicbo',title:'Sic Bo'});
+const api=Table.round({board,startBtn:$('roll'),readyBtn:$('ready'),startLabel:'振る',
+  outcome:()=>[r6(),r6(),r6()],net:netOf,cpuBets,play,status:(t,sub)=>say(t,sub),ui,
+  result(d,net){
+    const s=d[0]+d[1]+d[2],trip=d[0]===d[1]&&d[1]===d[2],kind=trip?'ゾロ目！':s<=10?'小':'大';
+    if(net===null)say(`${d.join('・')}　合計${s}（${kind}）`,'このゲームには参加していません');
+    else say(`${d.join('・')}　合計${s}（${kind}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,net>0?'当たり！':'当たりはありませんでした',net>0?'win':net<0?'lose':'');
+  }});
+$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)&&document.getElementById('tbLobby').classList.contains('hidden')){e.preventDefault();api.start()}});
+Casino.initPage({onReset:()=>{board.render();ui()}});
+Casino.onChips(()=>ui());
 paintDice(false);board.render();ui();
 }
 </script>

@@ -65,3 +65,27 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
 @keyframes dealside{from{opacity:0;transform:translateY(-40px) rotate(60deg)}to{opacity:1;transform:rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(max-width:600px){.chip{width:48px;height:48px;font-size:13px}.btn{min-width:88px;padding:0 12px}.btn small{display:none}.dock{gap:8px;padding-top:8px}.card{width:62px;height:88px;margin-left:-22px;border-radius:7px}.card .c{font-size:14px}.card .c i{font-size:12px}.card .mid{font-size:30px}}
+/* 部屋・CPU */
+.roombar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.pill{background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap;color:var(--ink)}
+.pill.me{outline:1.5px solid var(--brass)}
+.pill.cpu{border:1px dashed var(--line);background:transparent}
+.pill em{font-style:normal;color:var(--brass);font-size:12px;margin-left:4px}
+.roombar .btn{min-height:36px}
+.seatlist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.seatlist .s{background:rgba(0,0,0,.25);border:1.5px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px;display:flex;flex-direction:column;align-items:center;min-width:110px}
+.seatlist .s.me{border-color:var(--brass)}
+.seatlist .s.cpu{border-style:dashed}
+.seatlist .s b{font-size:15px;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seatlist .s span{color:var(--muted);font-size:13px;white-space:nowrap}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.field span{font-size:14px;color:var(--muted)}
+.field input{font:16px "Zen Kaku Gothic New",sans-serif;min-height:48px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--brass) 60%,transparent);background:rgba(0,0,0,.3);color:var(--ink);padding:0 14px;width:100%}
+.check{display:flex;gap:10px;align-items:center;margin:10px 0 14px;font-size:15px;cursor:pointer;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--brass);flex:none}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:18px 0 4px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.panel .btn.wide{width:100%}
+.panel .sub{color:var(--muted);margin:0 0 12px}
+.err{color:#f2a49b;font-size:14px;min-height:1.4em;margin:6px 0 0}
+.note{font-size:13px!important;color:var(--muted)!important;margin-top:12px}

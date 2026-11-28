@@ -43,6 +43,7 @@
     <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Roulette</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
     <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>賭け</span><b id="total">0</b></div>
   </header>
+  <div class="roombar" id="tbBar"></div>
 
   <section class="stage">
     <div class="wheelbox">
@@ -57,6 +58,7 @@
       </svg></div>
       <div class="msg" aria-live="polite"><p id="msg">チップを選んで、盤に置いてください<small>数字・色・偶数奇数などに賭けられます</small></p></div>
       <div class="hist" id="hist" aria-label="これまでの出目"></div>
+      <div class="seatlist" id="tbSeats"></div>
     </div>
     <div class="board" id="board"></div>
   </section>
@@ -68,6 +70,7 @@
       <button class="btn" id="clear">クリア</button>
       <button class="btn" id="rebet">同じ賭け</button>
       <button class="btn main" id="spin">回す<small>Enter</small></button>
+      <button class="btn main hidden" id="ready">準備OK<small>Enter</small></button>
     </div>
     <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
   </div>
@@ -83,10 +86,14 @@
     <ul><li>下のチップで金額を選び、盤のマスを押して置く（何か所でも）</li><li>「回す」を押すと結果が出ます</li><li>0は赤でも黒でもなく、偶数・奇数・大小の賭けはすべて負けになります</li></ul>
     <h3>配当（賭け金に対して）</h3>
     <table><tr><td>数字1つ</td><td>35倍</td></tr><tr><td>ダズン（1〜12／13〜24／25〜36）</td><td>2倍</td></tr><tr><td>列（縦1列の12個、盤の一番下）</td><td>2倍</td></tr><tr><td>赤／黒、偶数／奇数、1〜18／19〜36</td><td>1倍</td></tr></table>
+    <h3>みんなで遊ぶ・CPU</h3>
+    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>最初に入った人がホスト。ほかの人は賭けて「準備OK」、ホストが始めます（全員そろうか、最初の準備OKから25秒で自動スタート）</li><li>全員が同じ結果で勝負し、それぞれの勝ち負けが表示されます</li><li>「CPUを入れる」にすると、4人に足りない席をCPUが埋めます。ホストは上のボタンで切り替えられます</li></ul>
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="assets/casino.js"></script>
+<script src="assets/table.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -133,46 +140,52 @@ function wins(id,n){
 const board=Casino.Board({chipsEl:$('chips'),onChange:ui});
 board.onFlash(t=>say(t,'','lose'));
 function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
-function ui(){
+
+function ui(st){
+  if(st)busy=st.busy;
   $('total').textContent=fmt(board.total());
   const none=board.total()===0;
-  $('spin').disabled=busy||none;$('undo').disabled=busy||none;$('clear').disabled=busy||none;
+  $('undo').disabled=busy||none;$('clear').disabled=busy||none;
   $('rebet').disabled=busy||!none||!board.canRebet();
 }
 function renderHist(){$('hist').innerHTML=hist.slice(-14).reverse().map(n=>`<i class="${colorOf(n)}">${n}</i>`).join('')}
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function spin(){
-  if(busy||board.total()===0)return;
-  if(board.total()>Casino.chips()){say('チップが足りません','','lose');return}
-  busy=true;board.lock(true);board.commit();ui();
+const rnd=k=>{const a=new Uint32Array(1);if(crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*2**32;return a[0]%k};
+const netOf=(bets,n)=>Object.entries(bets).reduce((a,[id,v])=>{const m=wins(id,n);return a+(m>0?v*m:-v)},0);
+function play(n){return new Promise(res=>{
   document.querySelectorAll('.spot.hit').forEach(s=>s.classList.remove('hit'));
-  const arr=new Uint32Array(1);crypto.getRandomValues?crypto.getRandomValues(arr):arr[0]=Math.random()*2**32;
-  const n=ORDER[arr[0]%37];
   const idx=ORDER.indexOf(n),center=(idx+.5)*360/37;
   const cur=((rot%360)+360)%360,target=((360-center)%360+360)%360;
   rot+=360*6+((target-cur+360)%360);
   $('ball').setAttribute('opacity','0');
   $('rotor').style.transform=`rotate(${rot}deg)`;
   say('回っています…');
-  setTimeout(()=>finish(n),reduce()?50:4700);
+  setTimeout(()=>{
+    $('ball').setAttribute('opacity','1');
+    document.querySelector(`[data-bet="n${n}"]`).classList.add('hit');
+    if(n)['doz'+Math.ceil(n/12),'col'+(((n-1)%3)+1),n<=18?'low':'high',n%2?'odd':'even',REDS.has(n)?'red':'black'].forEach(id=>document.querySelector(`[data-bet="${id}"]`).classList.add('hit'));
+    hist.push(n);hist=hist.slice(-50);Casino.ls.set('rou-hist',hist);renderHist();res();
+  },reduce()?50:4700);
+})}
+const OUT=['red','black','even','odd','low','high','doz1','doz2','doz3','col1','col2','col3'];
+function cpuBets(chips){
+  const b={},k=1+rnd(3);
+  for(let i=0;i<k;i++){const id=rnd(3)===0?'n'+rnd(37):OUT[rnd(OUT.length)];const v=[10,10,50,100][rnd(4)];
+    if(Object.values(b).reduce((a,x)=>a+x,0)+v<=chips)b[id]=(b[id]||0)+v}
+  return b;
 }
-function finish(n){
-  $('ball').setAttribute('opacity','1');
-  let net=0;const won=[];
-  for(const[id,v]of Object.entries(board.bets)){const m=wins(id,n);net+=m>0?v*m:-v;if(m>0)won.push(id)}
-  Casino.add(net);
-  document.querySelector(`[data-bet="n${n}"]`).classList.add('hit');
-  if(n){const auto=['doz'+Math.ceil(n/12),'col'+(((n-1)%3)+1),n<=18?'low':'high',n%2?'odd':'even',REDS.has(n)?'red':'black'];auto.forEach(id=>document.querySelector(`[data-bet="${id}"]`).classList.add('hit'))}
-  hist.push(n);hist=hist.slice(-50);Casino.ls.set('rou-hist',hist);renderHist();
-  const cname={G:'緑',R:'赤',K:'黒'}[colorOf(n)];
-  say(`${n}（${cname}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,won.length?`当たり ${won.length}か所`:'当たりはありませんでした',net>0?'win':net<0?'lose':'');
-  board.clear();busy=false;board.lock(false);ui();
-}
-$('spin').onclick=spin;$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();spin()}});
+Table.init({game:'roulette',title:'Roulette'});
+const api=Table.round({board,startBtn:$('spin'),readyBtn:$('ready'),startLabel:'回す',
+  outcome:()=>ORDER[rnd(37)],net:netOf,cpuBets,play,status:(t,sub)=>say(t,sub),ui,
+  result(n,net,seats){
+    const cname={G:'緑',R:'赤',K:'黒'}[colorOf(n)];
+    if(net===null)say(`${n}（${cname}）`,'このゲームには参加していません');
+    else say(`${n}（${cname}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,net>0?'当たり！':'当たりはありませんでした',net>0?'win':net<0?'lose':'');
+  }});
+$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)&&document.getElementById('tbLobby').classList.contains('hidden')){e.preventDefault();api.start()}});
 Casino.initPage({onReset:()=>{board.render();ui()}});
-Casino.onChips(ui);
+Casino.onChips(()=>ui());
 renderHist();board.render();ui();
 }
 </script>

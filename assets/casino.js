@@ -37,7 +37,7 @@ const Casino=(()=>{
       bets[id]=(bets[id]||0)+sel;history.push([id,sel]);changed();
     });
     let flashFn=null;function flash(t){flashFn&&flashFn(t)}
-    function changed(){render();onChange&&onChange()}
+    function changed(){render();onChange&&onChange();api.onChanged&&api.onChanged()}
     function render(){
       const avail=chips-total();
       if(sel>avail){const ok=CHIPS.map(c=>c[0]).filter(v=>v<=avail);if(ok.length)sel=ok[ok.length-1]}
@@ -50,7 +50,7 @@ const Casino=(()=>{
       });
     }
     listeners.push(()=>render());
-    return{
+    const api={
       get bets(){return bets},total,
       undo(){const h=history.pop();if(!h)return;bets[h[0]]-=h[1];if(bets[h[0]]<=0)delete bets[h[0]];changed()},
       clear(){bets={};history=[];changed()},
@@ -60,6 +60,7 @@ const Casino=(()=>{
       lock(v){locked=v;render()},
       onFlash(f){flashFn=f},render
     };
+    return api;
   }
   return{chips:()=>chips,add:d=>set(chips+d),set,reset:()=>set(START),START,fmt,esc,initPage,Board,rulesOpen,ls,onChips:f=>listeners.push(f)};
 })();

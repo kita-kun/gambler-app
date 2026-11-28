@@ -29,6 +29,9 @@ h1{font:900 clamp(28px,5vw,40px)/1.05 "Playfair Display",serif;margin:0;color:va
 .roombar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
 .pill{background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap;color:var(--ink)}
 .pill.me{outline:1.5px solid var(--brass)}
+.pill.cpu{border:1px dashed color-mix(in srgb,var(--brass) 50%,transparent);background:transparent}
+.check{display:flex;gap:10px;align-items:center;margin:10px 0 14px;font-size:15px;cursor:pointer;min-height:44px}.check input{width:22px;height:22px;accent-color:var(--brass);flex:none}
+.roombar .btn{min-height:36px}
 .pill em{font-style:normal;color:var(--brass);font-size:12px;margin-left:4px}
 .arc{border:2px solid color-mix(in srgb,var(--brass) 55%,transparent);border-radius:50% 50% 0 0/40px 40px 0 0;border-bottom:0;padding:9px 8px 0;text-align:center;color:color-mix(in srgb,var(--brass) 80%,var(--ink));font-size:13px}
 .seat{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:14px}
@@ -39,7 +42,9 @@ h1{font:900 clamp(28px,5vw,40px)/1.05 "Playfair Display",serif;margin:0;color:va
 .score{background:rgba(0,0,0,.35);color:var(--ink);border-radius:999px;padding:1px 11px;font-weight:700;font-size:15px;min-width:42px;text-align:center;white-space:nowrap}
 .tag{font-size:13px;color:var(--muted);white-space:nowrap}
 .tag.win{color:#f7d774;font-weight:700}.tag.lose{color:#f2a49b;font-weight:700}
-.seats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.seats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.back{color:var(--muted);text-decoration:none;font-size:14px;min-height:40px;display:inline-flex;align-items:center}.back:hover{color:var(--ink)}
+.brand>*{flex:none}.brand{flex-wrap:wrap}
 .seats.solo{grid-template-columns:minmax(0,1fr)}
 .hand{display:flex;justify-content:center;min-height:142px;padding:4px}
 .card{width:96px;height:136px;border-radius:9px;background:var(--card);color:var(--black);box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.08);position:relative;margin-left:-34px;flex:none;font-family:"Playfair Display",serif}
@@ -135,6 +140,7 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
     <h2>Blackjack</h2>
     <p class="sub">ひとりでも、合言葉を決めてみんなでも遊べます。<br><a href="./" style="color:var(--brass)">← ゲーム一覧に戻る</a></p>
     <label class="field"><span>あなたの名前</span><input id="nameIn" maxlength="12" autocomplete="nickname" placeholder="例：たろう"></label>
+    <label class="check"><input type="checkbox" id="cpuIn"> 人数が4人に足りないときはCPUを入れる</label>
     <button class="btn" id="soloBtn">ひとりで遊ぶ</button>
     <div class="or">みんなで遊ぶ</div>
     <label class="field"><span>部屋の合言葉（同じ合言葉の人と同じテーブルになります）</span><input id="passIn" type="password" maxlength="40" autocomplete="off" placeholder="4文字以上"></label>
@@ -159,7 +165,7 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
     <h3>配当</h3>
     <ul><li>勝ち：賭け金と同じ額をもらう</li><li>ブラックジャック（最初の2枚でAと10点札）：1.5倍</li><li>引き分け：賭け金は戻る</li><li>負け・バースト：賭け金を失う</li></ul>
     <h3>部屋での対戦</h3>
-    <ul><li>みんなそれぞれディーラーと勝負し、チップの多さを競います</li><li>自分の番は枠が光ります。45秒操作がないと自動でスタンド</li><li>ラウンド終了の15秒後に次のゲームへ進みます</li><li>途中で入った人は次のゲームから参加します</li></ul>
+    <ul><li>みんなそれぞれディーラーと勝負し、チップの多さを競います</li><li>自分の番は枠が光ります。45秒操作がないと自動でスタンド</li><li>ラウンド終了の15秒後に次のゲームへ進みます</li><li>途中で入った人は次のゲームから参加します</li><li>「CPUを入れる」にすると、4人に足りない席をCPUが埋めます（部屋ではホストの設定が使われます）</li></ul>
     <h3>キー操作（PC）</h3>
     <p>H：ヒット　S：スタンド　D：ダブル　Enter：配る・準備OK・次へ</p>
   </div>
@@ -188,9 +194,30 @@ function value(cards){let t=0,a=0;for(const c of cards){if(!CARD_RE.test(c))cont
 const isBJ=c=>c.length===2&&value(c).t===21;
 
 /* ---------- ゲーム進行（ホストだけが動かす） ---------- */
-const newGame=round=>({id:Math.random().toString(36).slice(2,8),phase:'bet',round,dealer:[],hands:{},order:[],turn:null,turnAt:0,doneAt:0,handled:{}});
+const newGame=round=>({id:Math.random().toString(36).slice(2,8),phase:'bet',round,dealer:[],hands:{},order:[],turn:null,turnAt:0,doneAt:0,handled:{},cpus:{},cpuOn});
+/* CPU：席が4人に満たないぶんを補充（ホストが動かす） */
+let cpuOn=ls.get('tb-cpu');if(typeof cpuOn!=='boolean')cpuOn=true;
+const CPU_NAMES=['CPU ハル','CPU ナツ','CPU アキ'];
+function ensureCpus(){
+  if(!G)return false;G.cpus=G.cpus||{};
+  const humans=mode==='solo'?1:players().length,want=cpuOn?Math.max(0,4-humans):0;let ch=G.cpuOn!==cpuOn;G.cpuOn=cpuOn;
+  CPU_NAMES.forEach((n,i)=>{const k='cpu'+(i+1);if(i<want&&!G.cpus[k]){G.cpus[k]={n,chips:1000};ch=true}if(i>=want&&G.cpus[k]){delete G.cpus[k];ch=true}});
+  return ch;
+}
+const isCpu=pid=>!!(G&&G.cpus&&G.cpus[pid]);
+function cpuMove(pid,key){
+  if(!G||G.phase!=='play'||G.turn!==pid||G.id+':'+G.round!==key)return;
+  const h=G.hands[pid],v=value(h.c),up=value([G.dealer[0]]).t;
+  let t;
+  if(v.t<=11)t=h.c.length===2&&v.t>=10&&up<10&&chipsOf(pid)>=h.b*2?'double':'hit';
+  else if(v.soft&&v.t<=17)t='hit';
+  else if(v.t>=17)t='stand';
+  else t=up>=7?'hit':'stand';
+  act(pid,t);
+}
+function toggleCpu(){if(!isHost())return;cpuOn=!cpuOn;ls.set('tb-cpu',cpuOn);if(G&&G.phase==='bet')ensureCpus();publish()}
 const peerById=pid=>peers.find(p=>p.peer===pid);
-const chipsOf=pid=>pid===myPid?me.chips:(+peerById(pid)?.presence?.chips||0);
+const chipsOf=pid=>pid===myPid?me.chips:isCpu(pid)?G.cpus[pid].chips:(+peerById(pid)?.presence?.chips||0);
 const actNOf=pid=>pid===myPid?me.actN:(+peerById(pid)?.presence?.act?.n||0);
 
 function startRound(parts){
@@ -207,6 +234,7 @@ function nextTurn(){
   if(!pid){dealerPlay();return}
   if(G.turn!==pid){G.turn=pid;G.handled[pid]=actNOf(pid)}
   G.turnAt=Date.now();
+  if(isCpu(pid)){const k=G.id+':'+G.round;setTimeout(()=>cpuMove(pid,k),900)}
 }
 function act(pid,t){
   if(!G||G.phase!=='play'||G.turn!==pid)return;
@@ -233,6 +261,7 @@ function finishRound(){
     else if(pv<dv){h.net=-h.b;h.res='負け'}
     else{h.net=0;h.res='引き分け'}
   }
+  for(const id of G.order)if(isCpu(id)){const c=G.cpus[id];c.chips+=G.hands[id].net;if(c.chips<10)c.chips=1000}
   G.phase='done';G.turn=null;G.doneAt=Date.now();
 }
 function nextRound(){if(!G)return;Object.assign(G,{phase:'bet',round:G.round+1,dealer:[],hands:{},order:[],turn:null,handled:{}});publish()}
@@ -257,7 +286,8 @@ function loadChips(key){const s=ls.get(key);me.chips=s?.chips??START;me.wins=s?.
 function onRoomChange(){
   if(mode!=='multi')return;
   if(isHost()){
-    if(!hosting){hosting=true;G=newGame((lastSeen?.round||0)+1);publish();return}
+    if(!hosting){hosting=true;G=newGame((lastSeen?.round||0)+1);if(lastSeen&&lastSeen.cpus)G.cpus=JSON.parse(JSON.stringify(lastSeen.cpus));ensureCpus();publish();return}
+    if(G&&G.phase==='bet'&&ensureCpus()){publish();return}
     processActs();
   }else{
     hosting=false;G=null;
@@ -354,7 +384,7 @@ async function joinRoom(){
     roomKey=await hashPass(pass);
     R=await makePeerRoom(roomKey);
   }catch(e){$('err').textContent='部屋に接続できませんでした。インターネット接続を確認して、もう一度お試しください。';$('joinBtn').disabled=false;R=null;return}
-  me.name=name;ls.set('bj-name',name);
+  me.name=name;ls.set('bj-name',name);cpuOn=$('cpuIn').checked;ls.set('tb-cpu',cpuOn);
   mode='multi';hosting=false;G=null;lastSeen=null;peers=[];seen={};
   Object.assign(me,{ready:'',act:null,actN:0,joined:null,applied:''});
   loadChips('bj-room-'+roomKey);
@@ -369,7 +399,8 @@ function startSolo(){
   me.name=name;if($('nameIn').value.trim())ls.set('bj-name',name);
   mode='solo';myPid='me';hosting=true;seen={};
   loadChips('bj-solo');{const w=ls.get('gambler-chips');if(typeof w==='number')me.chips=w;me.bet=Math.min(me.bet,me.chips)}me.applied='';
-  G=newGame(1);$('lobby').classList.add('hidden');render();
+  cpuOn=$('cpuIn').checked;ls.set('tb-cpu',cpuOn);
+  G=newGame(1);ensureCpus();$('lobby').classList.add('hidden');render();
 }
 function leave(){
   if(R){try{unsubPeers&&unsubPeers();R.leave()}catch(e){}}
@@ -389,6 +420,9 @@ function deal(){
   const parts=[];
   if(me.bet>0&&me.bet<=me.chips)parts.push({pid:myPid,name:me.name,bet:me.bet});
   if(mode==='multi')for(const p of players()){if(p.sameTab)continue;const s=p.presence;const b=Math.min(+s.bet||0,+s.chips||0);if(s.ready===readyKey(G)&&b>0)parts.push({pid:p.peer,name:String(s.name||'ゲスト').slice(0,12),bet:b})}
+  if(!parts.length)return;
+  ensureCpus();
+  for(const[k,c]of Object.entries(G.cpus||{})){const b=Math.min(c.chips,[10,50,50,100][Math.floor(Math.random()*4)]);if(b>0)parts.push({pid:k,name:c.n,bet:b})}
   startRound(parts);
 }
 function toggleReady(){
@@ -425,8 +459,12 @@ function render(){
   $('bal').textContent=fmt(me.chips);$('rec').textContent=`${me.wins}勝 ${me.losses}敗`;$('bet').textContent=fmt(me.bet);
   const multi=mode==='multi';
   // 部屋のメンバー
-  const bar=$('roomBar');bar.classList.toggle('hidden',!multi);
-  if(multi){const ps=players(),h=hostPeer();bar.innerHTML=`<span>部屋のメンバー ${ps.length}人</span>`+ps.map(p=>`<span class="pill${p.sameTab?' me':''}">${esc(String(p.presence.name||'ゲスト').slice(0,12))} ${fmt(p.presence.chips)}${p===h?'<em>ホスト</em>':''}${p.sameTab?'<em>あなた</em>':''}</span>`).join('')}
+  const bar=$('roomBar');bar.classList.toggle('hidden',mode==='lobby');
+  if(mode!=='lobby'){const ps=multi?players():[],h=hostPeer(),cs=Object.values((g&&g.cpus)||{});
+    bar.innerHTML=(multi?`<span>部屋のメンバー ${ps.length}人</span>`+ps.map(p=>`<span class="pill${p.sameTab?' me':''}">${esc(String(p.presence.name||'ゲスト').slice(0,12))} ${fmt(p.presence.chips)}${p===h?'<em>ホスト</em>':''}${p.sameTab?'<em>あなた</em>':''}</span>`).join(''):'')
+      +cs.map(c=>`<span class="pill cpu">${esc(String(c.n||'CPU').slice(0,12))} ${fmt(c.chips)}</span>`).join('')
+      +(isHost()?`<button class="btn mini" id="cpuBtn">CPU：${cpuOn?'あり':'なし'}</button>`:`<span>CPU：${g&&g.cpuOn?'あり':'なし'}</span>`);
+    $('cpuBtn')&&($('cpuBtn').onclick=toggleCpu)}
   $('modeLine').textContent=multi&&connState?connState:multi?(isHost()?'あなたがホストです':'部屋で対戦中'):'ひとりで遊んでいます';
   // ディーラー
   const gk=g?g.id+':'+g.round:'none';
@@ -434,7 +472,8 @@ function render(){
   $('dHand').innerHTML=handHTML(dc,gk+':dealer');
   $('dScore').textContent=!dc.length?'–':dc.includes('XX')?String(value([dc[0]]).t):scoreText(dc);
   // 席
-  const seats=$('seats');seats.classList.toggle('solo',!multi);seats.classList.toggle('sm',multi);
+  const many=multi||!!(g&&g.order&&g.order.length>1);
+  const seats=$('seats');seats.classList.toggle('solo',!many);seats.classList.toggle('sm',many);
   if(g&&g.phase!=='bet'){
     const ids=[...g.order].sort((a,b)=>(b===myPid)-(a===myPid));
     seats.innerHTML=ids.map(id=>{const h=g.hands[id];if(!h||!Array.isArray(h.c))return '';const mine=id===myPid;
@@ -511,10 +550,10 @@ document.addEventListener('keydown',e=>{
 setInterval(()=>{
   if(mode!=='multi'||!isHost()||!G)return;
   const now=Date.now();
-  if(G.phase==='play'&&G.turn){const here=G.turn===myPid||peerById(G.turn);if(!here||now-G.turnAt>TURN_MS)act(G.turn,'stand')}
+  if(G.phase==='play'&&G.turn){const here=G.turn===myPid||isCpu(G.turn)||peerById(G.turn);if(!here||now-G.turnAt>TURN_MS)act(G.turn,'stand')}
   else if(G.phase==='done'&&now-G.doneAt>NEXT_MS)nextRound();
 },1000);
-$('nameIn').value=me.name;
+$('nameIn').value=me.name;$('cpuIn').checked=cpuOn;
 render();
 }
 </script>

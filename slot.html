@@ -41,6 +41,8 @@
 .icons svg{width:30px;height:30px}
 .icons .any{width:30px;text-align:center;color:var(--muted);font-size:13px}
 .pay p{font-size:13px;color:var(--muted);margin:10px 0 0}
+.others h2{margin:0 0 8px;font-size:14px;color:var(--muted);text-align:center}
+.mini3{display:flex;gap:2px;margin:4px 0}.mini3 svg{width:24px;height:24px;background:#fbf8ef;border-radius:4px;padding:2px}
 @media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
@@ -50,6 +52,7 @@
     <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Slot</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
     <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>最後の当たり</span><b id="lastWin">0</b></div>
   </header>
+  <div class="roombar" id="tbBar"></div>
 
   <section class="stage">
     <div class="cabinet">
@@ -71,6 +74,7 @@
   </section>
 
   <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>真ん中のラインに3つそろえば当たり</small></p></div>
+  <section class="others" id="othersBox"><h2>テーブルのみんな</h2><div class="seatlist" id="tbSeats"></div></section>
 
   <div class="dock">
     <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
@@ -86,10 +90,14 @@
     <h3>当たり</h3>
     <ul><li>同じ絵柄が3つそろうと、配当表の倍率ぶんのチップが戻ります</li><li>チェリーは左から1つ・2つ並ぶだけでも当たり</li><li>例：100賭けてベルが3つ → 2,500戻る（+2,400）</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
+    <h3>みんなで遊ぶ・CPU</h3>
+    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li></ul>
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="assets/casino.js"></script>
+<script src="assets/table.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -169,10 +177,32 @@ function finish(line){
     const[s,n]=PAY[w.i];
     say(`${NAMES[s]}${n<3?' '+n+'つ':'がそろった！'}　+${fmt(back-stake)}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,'win');
   }else say(`ハズレ　−${fmt(stake)}`,'もう一度どうぞ','lose');
+  Table.setMine({last:{s:line,w:w?stake*w.m:0,b:stake,t:Date.now()}});
   busy=false;ui();
 }
+/* みんな・CPU */
+const SYMKEYS=Object.keys(SVG);
+const lastHTML=l=>l&&Array.isArray(l.s)&&l.s.length===3&&l.s.every(x=>SYMKEYS.includes(x))?`<span class="mini3">${l.s.map(x=>SVG[x]).join('')}</span><span class="${l.w>0?'win':'lose'}">${l.w>0?'+'+fmt(l.w-l.b):'−'+fmt(+l.b||0)}</span>`:'<span>まだ回していません</span>';
+function renderOthers(){
+  const hs=Table.humans(),cs=Table.cpus();
+  const solo=Table.mode()==='solo'&&!cs.length;
+  $('othersBox').classList.toggle('hidden',solo||Table.mode()==='lobby');
+  $('tbSeats').innerHTML=hs.map(h=>`<div class="s${h.me?' me':''}"><b>${esc(h.me?'あなた':h.name)}</b><span>${fmt(h.me?Casino.chips():h.chips)}</span>${lastHTML(h.me?Table.mine().last:h.p.last)}</div>`).join('')
+    +cs.map(c=>`<div class="s cpu"><b>${esc(c.name)}</b><span>${fmt(c.chips)}</span>${lastHTML(c.v.last)}</div>`).join('');
+}
+Table.init({game:'slot',title:'Slot',initState:prev=>({id:Table.rid(),cpus:prev?.cpus||{},cpuOn:Table.cpuOn()}),valid:g=>typeof g.id==='string'});
+Table.onChange(renderOthers);
+setInterval(()=>{
+  if(!Table.isHost())return;const s=Table.state();if(!s)return;
+  let ch=Table.ensureCpus(s);
+  for(const c of Table.cpus(s)){if(Math.random()>.55)continue;
+    const v=s.cpus[c.pid],b=Math.min(v.chips,[10,10,50,100][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
+    const line=[pick(),pick(),pick()],w=evaluate(line),back=w?b*w.m:0;
+    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:line,w:back,b,t:Date.now()};ch=true}
+  if(ch)Table.publish({...s});
+},3500);
 $('spin').onclick=spin;
-document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();spin()}});
+document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)&&document.getElementById('tbLobby').classList.contains('hidden')){e.preventDefault();spin()}});
 Casino.initPage({onReset:ui});Casino.onChips(ui);
 paintStatic();ui();
 }

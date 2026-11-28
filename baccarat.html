@@ -41,6 +41,7 @@
     <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Baccarat</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
     <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>賭け</span><b id="total">0</b></div>
   </header>
+  <div class="roombar" id="tbBar"></div>
 
   <section class="duel">
     <div class="side-box pl" id="pBox"><h2>PLAYER<small>プレイヤー</small></h2><div class="hand" id="pHand"></div><div class="total" id="pTot"></div></div>
@@ -48,6 +49,8 @@
   </section>
 
   <div class="msg" aria-live="polite"><p id="msg">チップを選んで、勝つと思うほうに置いてください<small>9に近いほうが勝ち</small></p></div>
+
+  <div class="seatlist" id="tbSeats"></div>
 
   <section class="zones">
     <button class="spot p" data-bet="pp">Pペア<small>11倍</small></button>
@@ -69,6 +72,7 @@
       <button class="btn" id="clear">クリア</button>
       <button class="btn" id="rebet">同じ賭け</button>
       <button class="btn main" id="deal">配る<small>Enter</small></button>
+      <button class="btn main hidden" id="ready">準備OK<small>Enter</small></button>
     </div>
     <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
   </div>
@@ -87,10 +91,14 @@
     <h3>配当（賭け金に対して）</h3>
     <table><tr><td>プレイヤー</td><td>1倍</td></tr><tr><td>バンカー（5%手数料）</td><td>0.95倍</td></tr><tr><td>タイ（引き分け）</td><td>8倍</td></tr><tr><td>Pペア／Bペア（最初の2枚が同じ数字）</td><td>11倍</td></tr></table>
     <p>引き分けのとき、プレイヤーとバンカーへの賭けは戻ってきます。</p>
+    <h3>みんなで遊ぶ・CPU</h3>
+    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>最初に入った人がホスト。ほかの人は賭けて「準備OK」、ホストが始めます（全員そろうか、最初の準備OKから25秒で自動スタート）</li><li>全員が同じ結果で勝負し、それぞれの勝ち負けが表示されます</li><li>「CPUを入れる」にすると、4人に足りない席をCPUが埋めます。ホストは上のボタンで切り替えられます</li></ul>
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="assets/casino.js"></script>
+<script src="assets/table.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -108,11 +116,12 @@ function cardHTML(c,side){const r=rank(c),s=SYM[c.slice(-1)],red='hd'.includes(c
 const board=Casino.Board({chipsEl:$('chips'),onChange:ui});
 board.onFlash(t=>say(t,'','lose'));
 function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
-function ui(){
+function ui(st){
+  if(st)busy=st.busy;
   $('total').textContent=fmt(board.total());
-  $('deal').disabled=busy||board.total()===0;
-  $('undo').disabled=busy||board.total()===0;$('clear').disabled=busy||board.total()===0;
-  $('rebet').disabled=busy||board.total()>0||!board.canRebet();
+  const none=board.total()===0;
+  $('undo').disabled=busy||none;$('clear').disabled=busy||none;
+  $('rebet').disabled=busy||!none||!board.canRebet();
 }
 function renderRoad(){
   $('road').innerHTML=road.slice(-120).map(r=>`<i class="${r}">${r}</i>`).join('');
@@ -120,52 +129,73 @@ function renderRoad(){
   for(const k of 'PBT')$('c'+k).textContent=road.filter(r=>r===k).length;
 }
 const wait=ms=>new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:ms));
-
-async function deal(){
-  if(busy||board.total()===0)return;
-  if(board.total()>Casino.chips()){say('チップが足りません','','lose');return}
-  busy=true;board.lock(true);board.commit();ui();
-  document.querySelectorAll('.spot').forEach(s=>s.classList.remove('hit'));
-  $('pBox').classList.remove('won');$('bBox').classList.remove('won');
-  const P=[],B=[];$('pHand').innerHTML='';$('bHand').innerHTML='';$('pTot').textContent='';$('bTot').textContent='';
-  say('カードを配っています…');
-  const put=async(h,el,totEl,side)=>{const c=draw();h.push(c);el.insertAdjacentHTML('beforeend',cardHTML(c,side));totEl.textContent=tot(h);await wait(450)};
-  await put(P,$('pHand'),$('pTot'));await put(B,$('bHand'),$('bTot'));
-  await put(P,$('pHand'),$('pTot'));await put(B,$('bHand'),$('bTot'));
+const CARD_RE=/^(10|[2-9AJQK])[shdc]$/;
+/* ホストがカードを全部決める */
+function outcome(){
+  const P=[draw(),null],B=[draw(),null];P[1]=draw();B[1]=draw();
   let p=tot(P),b=tot(B);
   if(p<8&&b<8){
     let p3=null;
-    if(p<=5){await put(P,$('pHand'),$('pTot'),true);p3=pt(P[2]);p=tot(P)}
-    let bd;
-    if(p3===null)bd=b<=5;
-    else bd=b<=2||(b===3&&p3!==8)||(b===4&&p3>=2&&p3<=7)||(b===5&&p3>=4&&p3<=7)||(b===6&&p3>=6&&p3<=7);
-    if(bd){await put(B,$('bHand'),$('bTot'),true);b=tot(B)}
+    if(p<=5){P.push(draw());p3=pt(P[2]);p=tot(P)}
+    const bd=p3===null?b<=5:b<=2||(b===3&&p3!==8)||(b===4&&p3>=2&&p3<=7)||(b===5&&p3>=4&&p3<=7)||(b===6&&p3>=6&&p3<=7);
+    if(bd)B.push(draw());
   }
-  const res=p>b?'P':b>p?'B':'T';
-  const ppair=rank(P[0])===rank(P[1]),bpair=rank(B[0])===rank(B[1]);
-  const bets=board.bets;let net=0;
+  return{P,B};
+}
+const valid=o=>o&&Array.isArray(o.P)&&Array.isArray(o.B)&&o.P.length>=2&&o.B.length>=2&&o.P.length<=3&&o.B.length<=3&&[...o.P,...o.B].every(c=>CARD_RE.test(c));
+function judge(o){const p=tot(o.P),b=tot(o.B);return{p,b,res:p>b?'P':b>p?'B':'T',ppair:rank(o.P[0])===rank(o.P[1]),bpair:rank(o.B[0])===rank(o.B[1])}}
+function netOf(bets,o){
+  if(!valid(o))return 0;
+  const{res,ppair,bpair}=judge(o);let net=0;
   for(const[k,v]of Object.entries(bets)){
     if(k==='p')net+=res==='P'?v:res==='T'?0:-v;
     else if(k==='b')net+=res==='B'?Math.floor(v*0.95):res==='T'?0:-v;
     else if(k==='t')net+=res==='T'?v*8:-v;
     else if(k==='pp')net+=ppair?v*11:-v;
     else if(k==='bp')net+=bpair?v*11:-v;
+    else net-=v;
   }
-  Casino.add(net);
-  const hit={P:'p',B:'b',T:'t'}[res];
-  document.querySelector(`[data-bet="${hit}"]`).classList.add('hit');
-  if(ppair)document.querySelector('[data-bet="pp"]').classList.add('hit');
-  if(bpair)document.querySelector('[data-bet="bp"]').classList.add('hit');
-  if(res==='P')$('pBox').classList.add('won');else if(res==='B')$('bBox').classList.add('won');
-  road.push(res);road=road.slice(-120);Casino.ls.set('bac-road',road);renderRoad();
-  const head={P:'プレイヤーの勝ち',B:'バンカーの勝ち',T:'タイ（引き分け）'}[res];
-  say(`${head}　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,`プレイヤー ${p} ・ バンカー ${b}${ppair?' ・ Pペア':''}${bpair?' ・ Bペア':''}`,net>0?'win':net<0?'lose':'');
-  board.clear();busy=false;board.lock(false);ui();
+  return net;
 }
-$('deal').onclick=deal;$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();deal()}});
+async function play(o){
+  if(!valid(o))return;
+  document.querySelectorAll('.spot').forEach(s=>s.classList.remove('hit'));
+  $('pBox').classList.remove('won');$('bBox').classList.remove('won');
+  $('pHand').innerHTML='';$('bHand').innerHTML='';$('pTot').textContent='';$('bTot').textContent='';
+  say('カードを配っています…');
+  const P=[],B=[];
+  const put=async(h,c,el,totEl,side)=>{h.push(c);el.insertAdjacentHTML('beforeend',cardHTML(c,side));totEl.textContent=tot(h);await wait(450)};
+  await put(P,o.P[0],$('pHand'),$('pTot'));await put(B,o.B[0],$('bHand'),$('bTot'));
+  await put(P,o.P[1],$('pHand'),$('pTot'));await put(B,o.B[1],$('bHand'),$('bTot'));
+  if(o.P[2])await put(P,o.P[2],$('pHand'),$('pTot'),true);
+  if(o.B[2])await put(B,o.B[2],$('bHand'),$('bTot'),true);
+  const j=judge(o);
+  document.querySelector(`[data-bet="${{P:'p',B:'b',T:'t'}[j.res]}"]`).classList.add('hit');
+  if(j.ppair)document.querySelector('[data-bet="pp"]').classList.add('hit');
+  if(j.bpair)document.querySelector('[data-bet="bp"]').classList.add('hit');
+  if(j.res==='P')$('pBox').classList.add('won');else if(j.res==='B')$('bBox').classList.add('won');
+  road.push(j.res);road=road.slice(-120);Casino.ls.set('bac-road',road);renderRoad();
+}
+function cpuBets(chips){
+  const r=Math.random(),v=[10,50,50,100][Math.floor(Math.random()*4)],b={};
+  const id=r<.45?'b':r<.9?'p':r<.97?'t':'pp';
+  if(v<=chips)b[id]=v;
+  return b;
+}
+Table.init({game:'baccarat',title:'Baccarat'});
+const api=Table.round({board,startBtn:$('deal'),readyBtn:$('ready'),startLabel:'配る',
+  outcome,net:netOf,cpuBets,play,status:(t,sub)=>say(t,sub),ui,
+  result(o,net){
+    if(!valid(o))return;
+    const j=judge(o),head={P:'プレイヤーの勝ち',B:'バンカーの勝ち',T:'タイ（引き分け）'}[j.res];
+    const sub=`プレイヤー ${j.p} ・ バンカー ${j.b}${j.ppair?' ・ Pペア':''}${j.bpair?' ・ Bペア':''}`;
+    if(net===null)say(head,sub+' ・ このゲームには参加していません');
+    else say(`${head}　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,sub,net>0?'win':net<0?'lose':'');
+  }});
+$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)&&document.getElementById('tbLobby').classList.contains('hidden')){e.preventDefault();api.start()}});
 Casino.initPage({onReset:()=>{board.render();ui()}});
-Casino.onChips(ui);
+Casino.onChips(()=>ui());
 newShoe();renderRoad();board.render();ui();
 }
 </script>
