@@ -19,6 +19,7 @@ const Fx=(()=>{
     win(){[76,79,84].forEach((n,i)=>tone(N(n),i*.09,.28,'triangle',.18));sounds.coin()},
     big(){[72,76,79,84,79,84,88].forEach((n,i)=>tone(N(n),i*.11,.3,'square',.09));[48,55,60].forEach((n,i)=>tone(N(n),i*.33,.5,'triangle',.2));for(let i=0;i<8;i++)setTimeout(sounds.coin,300+i*140)},
     kakutei(){[60,64,67,72,76,79,84,88].forEach((n,i)=>tone(N(n),i*.045,.22,'square',.07));setTimeout(()=>{tone(N(96),0,.9,'sine',.22);tone(N(103),0,.9,'sine',.12)},380)},
+    reachwin(){tone(N(40),0,.5,'sawtooth',.18,.4);tone(N(28),0,.6,'square',.12,.5);setTimeout(()=>{[79,83,86,91,95,98].forEach((n,i)=>tone(N(n),i*.05,.35,'square',.09));tone(N(103),.32,.8,'sine',.2)},180)},
     premium(){tone(N(36),0,.7,'sawtooth',.12,.5);setTimeout(()=>sounds.kakutei(),650);setTimeout(()=>{[84,88,91,96,100].forEach((n,i)=>tone(N(n),i*.08,.5,'triangle',.14))},1200)},
     mega(){sounds.big();setTimeout(()=>{[84,88,91,96].forEach((n,i)=>tone(N(n),i*.1,.6,'square',.08));tone(N(36),0,1.2,'sawtooth',.08)},850);for(let i=0;i<14;i++)setTimeout(sounds.coin,900+i*110)},
   };
@@ -56,9 +57,16 @@ const Fx=(()=>{
 .fx-kakutei b{position:relative;font:900 clamp(44px,12vw,84px)/1 "Zen Kaku Gothic New",sans-serif;color:#fff;-webkit-text-stroke:3px #c8202f;text-shadow:0 0 24px #fff,0 0 40px #ffd75a;animation:fxpop .45s cubic-bezier(.2,1.8,.4,1) both,fxpulse .35s ease-in-out .45s infinite alternate;white-space:nowrap}
 .fx-kakutei.premium{background:rgba(0,0,0,.65)}
 .fx-kakutei.premium b{-webkit-text-stroke:3px #7a5bff;font-size:clamp(36px,10vw,70px)}
+.fx-rwin{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:7;overflow:hidden;border-radius:inherit}
+.fx-rwin::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,240,120,.0) 0 18px,rgba(255,240,120,.55) 18px 26px);animation:fxbolt .12s steps(2) 8;mix-blend-mode:screen}
+.fx-rwin::after{content:"";position:absolute;inset:0;background:#fff;animation:fxflash .35s ease-out forwards}
+.fx-rwin b{position:relative;background:rgba(20,8,10,.78);padding:6px 18px;border-radius:14px;box-shadow:0 0 0 3px #ffe24a,0 0 30px rgba(255,226,74,.8);font:900 clamp(38px,10vw,72px)/1 "Zen Kaku Gothic New",sans-serif;color:#ffe24a;-webkit-text-stroke:3px #1b1b1f;text-shadow:0 0 22px #ffe24a,0 6px 0 #c8202f;animation:fxslam .4s cubic-bezier(.2,1.9,.4,1) both,fxpulse .3s ease-in-out .4s infinite alternate;white-space:nowrap}
+.allm .fx-rwin b{font-size:22px;-webkit-text-stroke:1.5px #1b1b1f}
+@keyframes fxbolt{50%{opacity:.2}}
+@keyframes fxslam{from{transform:scale(3) rotate(-10deg);opacity:0}to{transform:none;opacity:1}}
 .fx-rainbow{animation:fxrainbow .6s linear infinite!important}
 @keyframes fxrainbow{0%{border-color:#ff3b3b;box-shadow:0 0 30px #ff3b3b}25%{border-color:#fff23a;box-shadow:0 0 30px #fff23a}50%{border-color:#3bff7a;box-shadow:0 0 30px #3bff7a}75%{border-color:#3bd8ff;box-shadow:0 0 30px #3bd8ff}100%{border-color:#ff3bd2;box-shadow:0 0 30px #ff3bd2}}
-@media(prefers-reduced-motion:reduce){.fx-rays,.fx-title,.fx-reach b,.fx-kakutei::before,.fx-kakutei b,.fx-rainbow{animation:none!important}}`;
+@media(prefers-reduced-motion:reduce){.fx-rwin::before,.fx-rwin b,.fx-rays,.fx-title,.fx-reach b,.fx-kakutei::before,.fx-kakutei b,.fx-rainbow{animation:none!important}}`;
     document.head.appendChild(st);
     layer=document.createElement('div');layer.className='fx-layer';layer.setAttribute('aria-hidden','true');
     canvas=document.createElement('canvas');layer.appendChild(canvas);document.body.appendChild(layer);
@@ -138,6 +146,15 @@ const Fx=(()=>{
     setTimeout(()=>d.remove(),premium?ms+900:ms);
     return()=>container.classList.remove('fx-rainbow');
   }
+  /* リーチから当たったときの演出 */
+  function reachWin(container,{quiet=false,ms=1300}={}){
+    mount();if(!quiet){sounds.reachwin();navigator.vibrate&&navigator.vibrate([40,30,40,30,200])}
+    const d=document.createElement('div');d.className='fx-rwin';d.innerHTML='<b>リーチ成功！</b>';
+    if(getComputedStyle(container).position==='static')container.style.position='relative';
+    container.appendChild(d);
+    if(!reduce()&&!quiet){document.body.classList.remove('fx-shake');void document.body.offsetWidth;document.body.classList.add('fx-shake');setTimeout(()=>document.body.classList.remove('fx-shake'),1100)}
+    setTimeout(()=>d.remove(),ms);
+  }
   function muteButton(){
     const b=document.createElement('button');b.className='fx-mute';b.type='button';
     const paint=()=>{b.textContent=muted?'音：オフ':'音：オン';b.setAttribute('aria-pressed',String(!muted))};
@@ -146,5 +163,5 @@ const Fx=(()=>{
   }
   function addMute(){mount();const host=document.querySelector('.brand');if(host&&!host.querySelector('.fx-mute'))host.appendChild(muteButton())}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addMute);else addMute();
-  return{win,reach,kakutei,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
+  return{win,reach,reachWin,kakutei,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
 })();

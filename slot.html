@@ -149,7 +149,7 @@ body.spectating .cabinet{display:none}
     <button class="x" id="rulesClose" aria-label="閉じる">×</button>
     <h2 id="rt">スロットのルール</h2>
     <h3>遊び方</h3>
-    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li><b>設定</b>：台には設定1〜6がランダムで付きます（入室時と対戦開始時に決め直し）。数字が大きいほど当たりやすく、払い戻し率は設定1で約92%、設定6で約116%です。<b>自分の台の設定は自分には見えません</b>。ほかの参加者や観戦している人の画面にだけ「設定○」が表示されます</li><li><b>確定演出</b>：回した瞬間に虹色に光って「確定！」が出たら、その回は<b>ベル3つかBAR3つが必ずそろいます</b>。ベル・BARがそろうときは毎回出て、それ以外では出ません</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
+    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li><b>設定</b>：台には設定1〜6がランダムで付きます（入室時と対戦開始時に決め直し）。数字が大きいほど当たりやすく、払い戻し率は設定1で約92%、設定6で約116%です。<b>自分の台の設定は自分には見えません</b>。ほかの参加者や観戦している人の画面にだけ「設定○」が表示されます</li><li><b>確定演出</b>：回した瞬間に虹色に光って「確定！」が出たら、その回は<b>ベル3つかBAR3つが必ずそろいます</b>（ベル・BARがそろう回の約半分で出ます）</li><li><b>リーチ</b>：左2つに7・BAR・ベルが並ぶと「リーチ！」になり、3つ目がゆっくり止まります。確定が出なくても、リーチから当たることがあります。リーチから当たると「リーチ成功！」の特別演出になります</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
     <h3>当たり</h3>
     <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷5）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの左から1つ・2つ並ぶだけでも当たり</li><li>例：500賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
@@ -237,13 +237,15 @@ function spin(){
   clearHits();
   say('回っています…');
   const grid=newGrid(mySt);
-  // 確定演出：ベル3つ・BAR3つがそろうときだけ（必ず出る）
+  // 確定演出：ベル3つ・BAR3つがそろうとき、約半分は「確定」、残りはリーチから当たる
   const KAKU=['bell','bar'];
   const pre=evalGrid(grid,stake);
-  const kak=pre.wins.some(w=>KAKU.includes(PAY[w.i][0])&&PAY[w.i][1]===3)?1:0;
+  const kak=pre.wins.some(w=>KAKU.includes(PAY[w.i][0])&&PAY[w.i][1]===3)&&Math.random()<.5?1:0;
   let stopRainbow=null;
   // リーチ：どれかのラインで左2つが 7・BAR・ベル でそろっている
-  const reachLine=LINES.some(([,,cells])=>{const a=grid[cells[0][0]][cells[0][1]],b=grid[cells[1][0]][cells[1][1]];return a===b&&['seven','bar','bell'].includes(a)});
+  const reachIds=LINES.filter(([,,cells])=>{const a=grid[cells[0][0]][cells[0][1]],b=grid[cells[1][0]][cells[1][1]];return a===b&&['seven','bar','bell'].includes(a)}).map(L=>L[0]);
+  const reachLine=reachIds.length>0;
+  const reachHit=!kak&&pre.wins.some(w=>reachIds.includes(w.id)&&PAY[w.i][1]===3&&['seven','bar','bell'].includes(PAY[w.i][0]));
   let unreach=null;$('cab').classList.remove('party');
   if(kak)stopRainbow=Fx.kakutei($('cab'),{premium:kak===2});
   const h=$('s0').firstElementChild?.offsetHeight||90;
@@ -262,11 +264,11 @@ function spin(){
     st.style.transition=`transform ${dur}s cubic-bezier(.25,.1,.2,1.04)`;
     st.style.transform=`translateY(${-dist}px)`;
     showing[r]=fin;
-    setTimeout(()=>{Fx.sound('stop');if(r===1&&reachLine&&!kak)unreach=Fx.reach($('reels'));if(++done===3){unreach&&unreach();stopRainbow&&stopRainbow();finish(grid,kak)}},dur*1000+60);
+    setTimeout(()=>{Fx.sound('stop');if(r===1&&reachLine&&!kak)unreach=Fx.reach($('reels'));if(++done===3){unreach&&unreach();stopRainbow&&stopRainbow();finish(grid,kak,reachHit)}},dur*1000+60);
   }};
   if(kak===2&&!reduce())setTimeout(startReels,1100);else startReels();
 }
-function finish(grid,kak=0){
+function finish(grid,kak=0,reachHit=false){
   paintStatic();
   const{wins,back}=evalGrid(grid,stake);
   if(wins.length){
@@ -279,10 +281,11 @@ function finish(grid,kak=0){
     $('linekey').innerHTML=wins.map(w=>{const[s,n]=PAY[w.i];return `<span><b>${w.name}</b> ${NAMES[s]}${n<3?n+'つ':'×3'}（×${w.m}）</span>`}).join('');
     const net=back-stake;
     const jackpot=wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3);
-    if(net>0){$('cab').classList.add('party');Fx.win({net,stake,jackpot,label:wins.length>1?`${wins.length}ライン同時！`:`${wins[0].name}で${NAMES[PAY[wins[0].i][0]]}`,from:$('reels')})}
+    if(reachHit)Fx.reachWin($('reels'));
+    if(net>0){$('cab').classList.add('party');(reachHit?(f=>setTimeout(f,900)):(f=>f()))(()=>Fx.win({net,stake,jackpot,label:wins.length>1?`${wins.length}ライン同時！`:`${wins[0].name}で${NAMES[PAY[wins[0].i][0]]}`,from:$('reels')}))}
     say(`${wins.length}ライン当たり！　${net>=0?'+':'−'}${fmt(Math.abs(net))}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,net>=0?'win':'');
   }else say(`ハズレ　−${fmt(stake)}`,'もう一度どうぞ','lose');
-  const patch={last:{s:grid.map(c=>c[1]),g:grid,l:wins.map(w=>w.id),w:back,b:stake,n:wins.length,k:kak,t:Date.now()}};
+  const patch={last:{s:grid.map(c=>c[1]),g:grid,l:wins.map(w=>w.id),w:back,b:stake,n:wins.length,k:kak,r:reachHit?1:0,t:Date.now()}};
   {const b=myBattle();if(b&&b.phase==='play'&&isPart(b)&&myBt.id===b.id&&myBt.spins<b.turns){myBt={...myBt,spins:myBt.spins+1,net:myBt.net+back-stake};patch.bt=myBt}}
   busy=false;Table.setMine(patch);ui();
 }
@@ -363,7 +366,8 @@ function miniShow(m,pid,name,extra,l,big,st){
     miniGrid(m,l.g,ls.flatMap(id=>LINES.find(L=>L[0]===id)[2]));
     lines.forEach(x=>x.classList.toggle('on',ls.includes(x.dataset.l)));
     const net=(+l.w||0)-(+l.b||0);
-    res.textContent=ls.length?`${ls.length}ライン ${net>=0?'+':'−'}${fmt(Math.abs(net))}`:`ハズレ −${fmt(+l.b||0)}`;
+    res.textContent=(l.r===1&&net>0?'リーチ成功！ ':'')+(ls.length?`${ls.length}ライン ${net>=0?'+':'−'}${fmt(Math.abs(net))}`:`ハズレ −${fmt(+l.b||0)}`);
+    if(l.r===1&&net>0&&!first)Fx.reachWin(m.el.querySelector('.specwrap'),{quiet:!big,ms:1100});
     res.className='specres '+(net>0?'win':'lose');
     if(net>0&&!first){const b=grid.getBoundingClientRect();Fx.burst(big?(net>=(+l.b||1)*4?50:20):(net>=(+l.b||1)*4?24:8),{x:b.left+b.width/2,y:b.top+b.height/2});if(big)Fx.sound(net>=(+l.b||1)*4?'big':'coin')}
   };
@@ -418,8 +422,9 @@ setInterval(()=>{
     const v=s.cpus[c.pid],b=Math.min(v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
     if(!okSt(v.st))v.st=rollSt();
     const g=newGrid(v.st),{wins,back}=evalGrid(g,b);
-    const ck=wins.some(w=>['bell','bar'].includes(PAY[w.i][0])&&PAY[w.i][1]===3)?1:0;
-    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,k:ck,t:Date.now()};ch=true;
+    const ck=wins.some(w=>['bell','bar'].includes(PAY[w.i][0])&&PAY[w.i][1]===3)&&Math.random()<.5?1:0;
+    const cr=!ck&&wins.some(w=>PAY[w.i][1]===3&&['seven','bar','bell'].includes(PAY[w.i][0]))?1:0;
+    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,k:ck,r:cr,t:Date.now()};ch=true;
     if(rec){rec.spins++;rec.net+=back-b}}
   if(ch)Table.publish({...s});
   checkEnd();
