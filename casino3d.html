@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>3Dカジノ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/casino.css">
+<style>
+/* VOICE: 夜のカジノに自分の足で入る。暗い赤と真鍮、シャンデリアの暖かい光。
+   IDEA: 1人称で歩けるカジノフロア。台に座ると目の前でゲームが進む。
+   PICTURE: 全画面の3D。HUDは最小限、座ると下からゲームの操作パネル。
+   COLOUR and TYPE: えんじの壁、赤い絨毯、緑のフェルト、真鍮。Playfair Display + Zen Kaku Gothic New。
+   LAYOUT: 上に細いバー、中央下に「座る」、座ると下にパネル（スマホでは画面の下45%まで）。 */
+html,body{height:100%;overflow:hidden;background:#0b0607;overscroll-behavior:none}
+body{touch-action:none;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none}
+.hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px max(12px,env(safe-area-inset-left));background:linear-gradient(rgba(0,0,0,.6),transparent);z-index:5;pointer-events:none;flex-wrap:wrap}
+.hud>*{pointer-events:auto}
+.hud .brand{display:flex;gap:8px;align-items:center}
+.hud h1{font-size:24px}
+.hud .bank{background:rgba(0,0,0,.45);border-radius:12px;padding:4px 12px}
+.hud .bank b{font-size:18px}
+#hint{position:fixed;left:50%;top:38%;translate:-50% -50%;text-align:center;background:rgba(10,4,5,.72);border:1.5px solid var(--line);border-radius:16px;padding:14px 20px;z-index:4;pointer-events:none;max-width:min(92vw,520px)}
+#hint b{display:block;font-size:16px}#hint span{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:3;pointer-events:none}
+body.seated #cross{display:none}
+#prompt{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));translate:-50% 0;z-index:6;background:var(--brass);color:#1c1405;border:0;border-radius:16px;padding:12px 24px;font:700 16px "Zen Kaku Gothic New",sans-serif;display:flex;flex-direction:column;align-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:pbob 1.2s ease-in-out infinite alternate;min-height:56px}
+#prompt b{font-size:19px}#prompt span{font-size:13px;font-weight:500}
+@keyframes pbob{to{transform:translateY(-4px)}}
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(rgba(9,32,22,.86),rgba(7,26,18,.97));border-top:2px solid var(--brass);border-radius:20px 20px 0 0;padding:10px max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));max-height:48vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;touch-action:pan-y}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.phead h2{margin:0;font:900 22px "Playfair Display",serif;color:var(--brass)}
+#panel .msg{min-height:40px}
+#panel .msg p{font-size:clamp(16px,2.6vw,22px)}
+.g-spots{display:grid;gap:5px}
+.g-spots .spot{border-radius:10px;min-height:46px;font-size:14px}
+.g-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#joy{position:fixed;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.2);z-index:4;pointer-events:none;display:none}
+#joy.on{display:block}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(217,178,95,.8)}
+.overlay{z-index:30}
+#chips{padding:2px 0}
+.numgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.numgrid .spot{min-height:34px;font-size:13px;padding:0;border-radius:6px;color:#fff}
+.numgrid .R{background:#a52d25}.numgrid .K{background:#1b1b1f}
+@media(max-width:600px){.numgrid{grid-template-columns:repeat(9,minmax(0,1fr))}.hud h1{font-size:20px}#panel{max-height:52vh}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3Dのカジノフロア"></canvas>
+<div id="cross"></div>
+<div class="hud">
+  <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Casino 3D</h1><button class="btn mini" id="rulesBtn">操作</button></div>
+  <div class="bank"><span>チップ</span><b data-chips>1,000</b></div>
+</div>
+<div id="hint"></div>
+<button id="prompt" class="hidden" type="button"></button>
+<div id="joy"><div id="knob"></div></div>
+<div id="fxStage" style="position:fixed;inset:0;pointer-events:none;z-index:7"></div>
+
+<section id="panel" class="hidden" aria-live="polite">
+  <div class="phead"><h2 id="ptitle"></h2><button class="btn mini" id="standBtn">立つ（Esc）</button></div>
+  <div class="msg"><p id="msg"></p></div>
+  <div id="gameUI"></div>
+  <div class="chips hidden" id="chips"></div>
+  <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
+</section>
+
+<div class="overlay hidden" id="rules" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="panel">
+    <button class="x" id="rulesClose" aria-label="閉じる">×</button>
+    <h2 id="rt">3Dカジノの遊び方</h2>
+    <h3>歩く</h3>
+    <ul><li>PC：画面をクリックするとマウスで見回せます。W・A・S・D（矢印キー）で移動、Shiftで走る</li><li>スマホ：画面の左下をドラッグで歩く、右側をドラッグで見回す</li></ul>
+    <h3>遊ぶ</h3>
+    <ul><li>台に近づくと「座る」が出ます。押すか E キーで座ると、目の前でゲームが始まります</li><li>立つときは「立つ」ボタンか Esc キー</li><li>ルーレット・シックボー・バカラ・ブラックジャック・スロット（5台）があります。ルールと配当は2D版と同じです</li><li>チップはほかのゲームと共通です</li></ul>
+    <p class="note">みんなで対戦や観戦は、今は2D版のページで遊べます。</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/casino.js"></script>
+<script>{if(typeof THREE==='undefined'){document.body.innerHTML='<p style="color:#fff;padding:24px;font:16px sans-serif">3D表示を読み込めませんでした。通信環境を確認して再読み込みしてください。<br><a href="./" style="color:#d9b25f">ゲーム一覧に戻る</a></p>'}}</script>
+<script src="assets/c3d/world.js"></script>
+<script src="assets/c3d/kit.js"></script>
+<script src="assets/c3d/roulette.js"></script>
+<script src="assets/c3d/sicbo.js"></script>
+<script src="assets/c3d/cards.js"></script>
+<script src="assets/c3d/slot.js"></script>
+<script>{Casino.initPage()}</script>
+</body>
+</html>
