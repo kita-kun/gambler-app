@@ -1,6 +1,6 @@
 /* 3D シックボー */
 (()=>{
-  const {THREE,canvasTex,mat,tween,say,addStation}=C3D;
+  const {THREE,canvasTex,mat,tween,say,addStation,dealer}=C3D;
   const {fmt}=Casino;
   const C=new THREE.Vector3(-8,0,6);
   const SUMPAY={4:50,17:50,5:18,16:18,6:14,15:14,7:12,14:12,8:8,13:8,9:6,12:6,10:6,11:6};
@@ -18,6 +18,7 @@
   const tray=new THREE.Mesh(new THREE.CylinderGeometry(.34,.36,.05,40),mat({color:0xd9b25f,metalness:.85,roughness:.3}));tray.position.y=.925;g.add(tray);
   const dome=new THREE.Mesh(new THREE.SphereGeometry(.33,32,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.18,roughness:.05,metalness:0,clearcoat:1}));dome.position.y=.95;g.add(dome);
   const dice=[0,1,2].map(i=>{const d=Kit.dieMesh(.13);const a=i/3*Math.PI*2;d.position.set(Math.cos(a)*.12,1.015,Math.sin(a)*.12);d.quaternion.copy(Kit.dieQuat(i+1,a));g.add(d);return d});
+  dealer(C.x,C.z-1.55,0);
 
   async function roll(final){
     const start=dice.map(d=>d.quaternion.clone()),spinAx=dice.map(()=>new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize());

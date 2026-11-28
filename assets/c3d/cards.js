@@ -1,6 +1,6 @@
 /* 3D カードゲーム：バカラとブラックジャック */
 (()=>{
-  const {THREE,scene,canvasTex,mat,say,addStation,wait}=C3D;
+  const {THREE,scene,canvasTex,mat,say,addStation,dealer,wait}=C3D;
   const {fmt}=Casino;
   const q=id=>document.getElementById(id);
 
@@ -27,6 +27,7 @@
       x.strokeStyle='#6fa0e6';x.strokeRect(w*.18,h*.36,w*.28,h*.4);x.strokeStyle='#e0685c';x.strokeRect(w*.54,h*.36,w*.28,h*.4);
       x.font='700 36px Georgia,serif';x.fillStyle='#9fc0ec';x.fillText('PLAYER',w*.32,h*.84);x.fillStyle='#f0a39a';x.fillText('BANKER',w*.68,h*.84);
     });
+    dealer(C.x,C.z-1.35,0,0x14141a);
     const cards=[];let shoe=Kit.shoe(),busy=false,board=null;
     const draw=()=>{if(shoe.length<20)shoe=Kit.shoe();return shoe.pop()};
     const pt=c=>{const r=c.slice(0,-1);return r==='A'?1:isTen(r)?0:+r};
@@ -82,6 +83,7 @@
       x.font='700 28px Georgia,serif';x.fillStyle='rgba(243,239,226,.7)';x.fillText('DEALER MUST STAND ON 17',w/2,h*.3);
       x.beginPath();x.arc(w/2,h*.74,46,0,7);x.strokeStyle='#d9b25f';x.stroke();
     });
+    dealer(C.x,C.z-1.35,0,0x1b1b1f);
     const cards=[];let shoe=Kit.shoe(),busy=false,phase='bet',PH=[],DH=[],hole=null,bet=0,board=null;
     const draw=()=>{if(shoe.length<30)shoe=Kit.shoe();return shoe.pop()};
     function value(h){let t=0,a=0;for(const c of h){const r=c.slice(0,-1);if(r==='A'){t+=11;a++}else if(isTen(r))t+=10;else t+=+r}while(t>21&&a){t-=10;a--}return{t,soft:a>0}}

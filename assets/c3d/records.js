@@ -4,7 +4,7 @@ const Rec=(()=>{
   const {fmt,esc,ls}=Casino;
   const KEY='c3d-rec';
   const GAMES=[['roulette','ルーレット'],['sicbo','シックボー'],['baccarat','バカラ'],['blackjack','ブラックジャック'],['slot','スロット']];
-  const blank=()=>({games:{},recent:[],rou:[],bac:[],dice:[],jp:0,peak:Casino.chips(),since:Date.now()});
+  const blank=()=>({games:{},recent:[],rou:[],bac:[],dice:[],jp:0,bar:{n:0,spent:0,last:''},peak:Casino.chips(),since:Date.now()});
   let D=ls.get(KEY);if(!D||typeof D!=='object'||!D.games)D=blank();
   const subs=[];
   const save=()=>{ls.set(KEY,D);draw();subs.forEach(f=>f())};
@@ -17,7 +17,7 @@ const Rec=(()=>{
   const push=(k,v,n)=>{D[k].push(v);D[k]=D[k].slice(-n);save()};
   Casino.onChips(c=>{if(c>(D.peak||0)){D.peak=c;ls.set(KEY,D)}});
   const tot=()=>Object.values(D.games).reduce((a,r)=>({plays:a.plays+r.plays,wins:a.wins+r.wins,net:a.net+r.net}),{plays:0,wins:0,net:0});
-  const nm=g=>(GAMES.find(x=>x[0]===g)||[g,g])[1];
+  const nm=g=>g==='bar'?'バー':(GAMES.find(x=>x[0]===g)||[g,g])[1];
   const sg=n=>(n>0?'+':n<0?'−':'±')+fmt(Math.abs(n));
   const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 
@@ -39,6 +39,7 @@ const Rec=(()=>{
     x.fillText(`通算 ${t.plays}回 ・ 勝ち ${t.wins}回`,44,278);
     x.fillStyle=t.net>0?'#7be07b':t.net<0?'#f2a49b':'#e9d9b0';x.font='900 34px Georgia,serif';x.fillText('通算 '+sg(t.net),44,322);
     x.fillStyle='#b9a98a';x.font='700 20px sans-serif';x.fillText(`スロットの777：${D.jp||0}回`,44,358);
+    const B=D.bar||{n:0,spent:0};x.fillText(`バー：${B.n}杯（${fmt(B.spent)}）`,44,388);
     // 中：ゲーム別
     const tx=430;x.fillStyle='#f7d774';x.font='700 24px sans-serif';x.fillText('ゲーム別',tx,140);
     x.font='700 18px sans-serif';x.fillStyle='#b9a98a';['回数','勝率','通算','最大の勝ち'].forEach((h,i)=>x.fillText(h,tx+200+i*95,140));
@@ -82,6 +83,7 @@ const Rec=(()=>{
       const recent=D.recent.slice(0,15).map(e=>`<tr><td>${esc(nm(e.g))}</td><td>${esc(e.label)}</td><td class="${e.net>0?'win':e.net<0?'lose':''}">${sg(e.net)}</td></tr>`).join('')||'<tr><td colspan="3">まだ記録がありません。台に座って遊ぶとここに残ります</td></tr>';
       el.innerHTML=`<div class="rec"><p><b>所持 ${fmt(Casino.chips())}</b> ・ 最高 ${fmt(D.peak||0)} ・ 通算 ${t.plays}回（勝ち ${t.wins}回） ・ <span class="${t.net>0?'win':t.net<0?'lose':''}">通算 ${sg(t.net)}</span> ・ 777 ${D.jp||0}回</p>
         <table><thead><tr><th>ゲーム</th><th>回数</th><th>勝率</th><th>通算</th><th>最大の勝ち</th></tr></thead><tbody>${rows}</tbody></table>
+        <p>バー：${(D.bar||{n:0}).n}杯 ・ 使った額 ${fmt((D.bar||{spent:0}).spent)}${(D.bar||{}).last?` ・ 最後の一杯：${esc(D.bar.last)}`:''}</p>
         <h3>最近の結果</h3><table><tbody>${recent}</tbody></table>
         <div class="g-row" style="margin-top:8px"><button class="btn mini" id="recReset">記録を消す</button></div></div>`;
       const rb=document.getElementById('recReset');let armed=false;
@@ -91,5 +93,6 @@ const Rec=(()=>{
     leave(){}
   });
 
-  return{add,rou:n=>push('rou',n,60),bac:r=>push('bac',r,120),dice:d=>push('dice',d,30),jp:()=>{D.jp=(D.jp||0)+1;save()},onChange:f=>subs.push(f)};
+  function bar(price,name){D.bar=D.bar||{n:0,spent:0,last:''};D.bar.n++;D.bar.spent+=price;D.bar.last=name;D.recent.unshift({g:'bar',label:name,net:-price,t:Date.now()});D.recent=D.recent.slice(0,30);save()}
+  return{bar,add,rou:n=>push('rou',n,60),bac:r=>push('bac',r,120),dice:d=>push('dice',d,30),jp:()=>{D.jp=(D.jp||0)+1;save()},onChange:f=>subs.push(f)};
 })();

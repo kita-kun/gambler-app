@@ -1,6 +1,6 @@
 /* 3D ルーレット */
 (()=>{
-  const {THREE,scene,canvasTex,mat,tween,say,addStation}=C3D;
+  const {THREE,scene,canvasTex,mat,tween,say,addStation,dealer}=C3D;
   const {fmt}=Casino;
   const ORDER=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
   const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
@@ -39,6 +39,7 @@
   for(let k=0;k<4;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.014,.014),mat({color:0xd9b25f,metalness:.9,roughness:.25}));b.position.y=.035;b.rotation.y=k*Math.PI/4;rotor.add(b)}
   const knob=new THREE.Mesh(new THREE.SphereGeometry(.05,16,12),mat({color:0xe7c77a,metalness:.9,roughness:.2}));knob.position.y=.06;rotor.add(knob);
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.018,16,12),mat({color:0xffffff,roughness:.15}));ball.position.set(.5,.15,0);wheel.add(ball);
+  dealer(C.x+.55,C.z-1.3,0);
 
   // 回転
   let rot=0,ballLanded=-1,spinning=false;

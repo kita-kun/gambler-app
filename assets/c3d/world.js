@@ -91,17 +91,28 @@ const C3D=(()=>{
     const head=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),mat({color:0xe8c4a0,roughness:.6}));head.position.y=1.72;g.add(head);
     const hair=new THREE.Mesh(new THREE.SphereGeometry(.165,16,12,0,Math.PI*2,0,Math.PI/2),mat({color:0x2a1a12}));hair.position.y=1.74;g.add(hair);
     const tie=new THREE.Mesh(new THREE.BoxGeometry(.12,.05,.02),mat({color:0xc8202f}));tie.position.set(0,1.5,.22);g.add(tie);
-    g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);return g;
+    // 腕（肩を支点に動かせる）
+    const arms=[-1,1].map(side=>{const pv=new THREE.Group();pv.position.set(side*.27,1.48,0);
+      const up=new THREE.Mesh(new THREE.CylinderGeometry(.055,.05,.5,10),mat({color,roughness:.7}));up.position.y=-.25;pv.add(up);
+      const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.06,10),mat({color:0xf3efe2}));cuff.position.y=-.5;pv.add(cuff);
+      const hand=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),mat({color:0xe8c4a0,roughness:.6}));hand.position.y=-.56;pv.add(hand);
+      pv.rotation.x=-.35;pv.rotation.z=side*.12;g.add(pv);return pv});
+    g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+    const ch={g,armL:arms[0],armR:arms[1],head,ry,ph:Math.random()*6,auto:true};chars.push(ch);return ch;
   }
+  const chars=[];
+  function animChars(now){for(const c of chars){if(!c.auto)continue;const t=now/1000+c.ph;c.armL.rotation.x=-.35+Math.sin(t*1.3)*.06;c.armR.rotation.x=-.35+Math.sin(t*1.1+1)*.06;c.head.rotation.y=Math.sin(t*.4)*.35;c.g.position.y=Math.sin(t*1.8)*.006}}
 
   /* ---- プレイヤー・操作 ---- */
   const player={pos:new THREE.Vector3(0,1.6,11),yaw:0,pitch:-.05};
-  let mode='walk',current=null,keys={},tweenCam=null,locked=false;
+  let mode='walk',current=null,keys={},tweenCam=null,locked=false,tipsy=0;
   const look=new THREE.Vector3();
   function applyCam(){
     if(mode!=='walk'||tweenCam)return;
     camera.position.copy(player.pos);
-    const cp=Math.cos(player.pitch);look.set(player.pos.x-Math.sin(player.yaw)*cp,player.pos.y+Math.sin(player.pitch),player.pos.z-Math.cos(player.yaw)*cp);
+    const tt=performance.now()/1000,sw=reduce()?0:tipsy;
+    const yaw=player.yaw+Math.sin(tt*.9)*.05*sw,pitch=player.pitch+Math.sin(tt*1.3)*.03*sw;
+    const cp=Math.cos(pitch);look.set(player.pos.x-Math.sin(yaw)*cp,player.pos.y+Math.sin(pitch)+Math.sin(tt*.7)*.02*sw,player.pos.z-Math.cos(yaw)*cp);
     camera.lookAt(look);
   }
   addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;keys[e.code]=true;
@@ -212,6 +223,8 @@ const C3D=(()=>{
     for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt*1000;const k=Math.min(1,tw.t/tw.ms);tw.fn(k);if(k>=1){tweens.splice(i,1);tw.res()}}
     for(const st of stations)st.update&&st.update(dt,now);
     chand.forEach((c,i)=>c.rotation.y+=dt*.05*(i%2?1:-1));
+    animChars(now);
+    if(tipsy>0)tipsy=Math.max(0,tipsy-dt*.006);
     renderer.render(scene,camera);
     requestAnimationFrame(loop);
   }
@@ -219,5 +232,6 @@ const C3D=(()=>{
   $('hint').innerHTML=isTouch?'<b>左下をドラッグで歩く ・ 右側をドラッグで見回す</b><span>台に近づくと「座る」が出ます</span>':'<b>画面をクリックすると見回せます（WASDで移動・Shiftで走る）</b><span>台に近づいて Eキー で座る ・ Escキー で立つ</span>';
 
   return{THREE,scene,camera,renderer,canvasTex,mat,addStation,addObstacle,stations,ROOM,dealer,sign,tween,wait,say,isTouch,reduce,stand,player,
+    get tipsy(){return tipsy},set tipsy(v){tipsy=Math.max(0,Math.min(1,v))},
     get mode(){return mode},get current(){return current}};
 })();
