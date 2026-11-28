@@ -80,6 +80,9 @@ body.spectating .cabinet{display:none}
 .rank .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);margin-top:4px;overflow:hidden}
 .rank .bar i{display:block;height:100%;background:var(--brass)}
 .crown{font:900 clamp(22px,5vw,30px) "Zen Kaku Gothic New",sans-serif;color:#f7d774;text-align:center;margin:6px 0}
+.setb{display:inline-block;font:900 12px/1 "Zen Kaku Gothic New",sans-serif;padding:4px 8px;border-radius:999px;color:#1b1b1f;background:#9aa3a0;white-space:nowrap;margin:2px 0}
+.setb.s2{background:#b9c7bd}.setb.s3{background:#8fd0f0}.setb.s4{background:#7be07b}.setb.s5{background:#f2b833}
+.setb.s6{background:linear-gradient(90deg,#ff5d73,#ffd75a,#7be07b,#4fc1e8,#b07ce8);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .allbox h3{margin:0 0 8px;font-size:15px;color:var(--brass)}
 .allgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
 .allm{background:linear-gradient(#8f2a36,#5e1520);border:1.5px solid var(--brass);border-radius:14px;padding:8px;position:relative}
@@ -130,7 +133,7 @@ body.spectating .cabinet{display:none}
     <aside class="pay">
       <h2>配当表</h2>
       <table id="paytable"></table>
-      <p>横3本・斜め2本の5ラインで判定します。賭け金は5ラインに均等に分かれ、そろったラインごとに「賭け金÷5 × 倍率」が戻ります。チェリーは左から数えます。</p>
+      <p>台の設定（1〜6）によって絵柄の出やすさが変わります。横3本・斜め2本の5ラインで判定します。賭け金は5ラインに均等に分かれ、そろったラインごとに「賭け金÷5 × 倍率」が戻ります。チェリーは左から数えます。</p>
     </aside>
   </section>
 
@@ -146,7 +149,7 @@ body.spectating .cabinet{display:none}
     <button class="x" id="rulesClose" aria-label="閉じる">×</button>
     <h2 id="rt">スロットのルール</h2>
     <h3>遊び方</h3>
-    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li><b>確定演出</b>：回した瞬間に虹色に光って「確定！」が出たら、その回は必ず勝ち（チップが増える）です。777のときは必ず「プレミア確定」が出ます</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
+    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li><b>設定</b>：台には設定1〜6がランダムで付きます（入室時と対戦開始時に決め直し）。数字が大きいほど当たりやすく、払い戻し率は設定1で約92%、設定6で約116%です。<b>自分の台の設定は自分には見えません</b>。ほかの参加者や観戦している人の画面にだけ「設定○」が表示されます</li><li><b>確定演出</b>：回した瞬間に虹色に光って「確定！」が出たら、その回は必ず勝ち（チップが増える）です。777のときは必ず「プレミア確定」が出ます</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
     <h3>当たり</h3>
     <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷5）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの左から1つ・2つ並ぶだけでも当たり</li><li>例：500賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
@@ -180,7 +183,13 @@ let bet=Math.floor(+Casino.ls.get('slot-bet')||50),busy=false,stake=0;if(!(bet>=
 let showing=[['star','seven','bell'],['cherry','seven','melon'],['bell','seven','star']];
 
 function rand(){const a=new Uint32Array(1);if(crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*2**32;return a[0]/2**32}
-function pick(){let r=rand()*WEIGHT_TOTAL;for(const[s,w]of SYMS){if((r-=w)<0)return s}return 'star'}
+/* 設定1〜6：数字が大きいほどチェリー・ベルが出やすく、払い戻し率は約92%〜116% */
+const SETW={1:{seven:1,bar:2,bell:2.798,melon:4,cherry:3.597,star:6.242},2:{seven:1,bar:2,bell:3.065,melon:4,cherry:4.13,star:5.922},3:{seven:1,bar:2,bell:3.276,melon:4,cherry:4.553,star:5.668},4:{seven:1,bar:2,bell:3.504,melon:4,cherry:5.008,star:5.395},5:{seven:1,bar:2,bell:3.706,melon:4,cherry:5.412,star:5.153},6:{seven:1,bar:2,bell:3.928,melon:4,cherry:5.856,star:4.886}};
+const okSt=n=>Number.isInteger(n)&&n>=1&&n<=6;
+const rollSt=()=>1+Math.floor(rand()*6);
+let mySt=rollSt();
+function pick(st=3){const w=SETW[okSt(st)?st:3];let r=rand()*Object.values(w).reduce((a,b)=>a+b,0);for(const[s]of SYMS){if((r-=w[s])<0)return s}return 'star'}
+const stBadge=st=>okSt(st)?`<span class="setb s${st}">設定${st}</span>`:'';
 function evaluate(line){
   for(let i=0;i<PAY.length;i++){const[s,n,m]=PAY[i];
     if(n===3&&line.every(x=>x===s))return{i,m};
@@ -196,7 +205,7 @@ function evalGrid(g,stake){
   for(const[id,name,cells]of LINES){const line=cells.map(([r,k])=>g[r][k]);const w=evaluate(line);if(w){wins.push({id,name,cells,...w});sum+=w.m}}
   return{wins,back:Math.floor(stake*sum/LINES.length)};
 }
-const newGrid=()=>[0,1,2].map(()=>[pick(),pick(),pick()]);
+const newGrid=(st=3)=>[0,1,2].map(()=>[pick(st),pick(st),pick(st)]);
 $('betrow').insertAdjacentHTML('beforeend',BETS.map(v=>`<button class="bb" data-v="${v}">${v}</button>`).join('')+`<span class="amtbox"><input class="amt" id="amt" type="number" inputmode="numeric" min="1" step="1" placeholder="金額" aria-label="1回の賭け金を入力"><button class="maxb" id="maxb" type="button">全額</button></span>`);
 $('betrow').addEventListener('click',e=>{const b=e.target.closest('.bb');if(!b||busy)return;bet=+b.dataset.v;$('amt').value='';Casino.ls.set('slot-bet',bet);ui()});
 $('amt').addEventListener('input',()=>{const v=Math.floor(+$('amt').value);if(v>=1&&!busy){bet=Math.min(v,Math.max(1,Casino.chips()));Casino.ls.set('slot-bet',bet);ui()}});
@@ -227,7 +236,7 @@ function spin(){
   Casino.add(-stake);
   clearHits();
   say('回っています…');
-  const grid=newGrid();
+  const grid=newGrid(mySt);
   // 確定演出：勝ちが決まっているときだけ出す（777は必ずプレミア）
   const pre=evalGrid(grid,stake),preNet=pre.back-stake,jp=pre.wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3);
   const kak=preNet>0&&(jp||Math.random()<(preNet>=stake*4?.6:.2))?(jp?2:1):0;
@@ -284,14 +293,15 @@ function renderOthers(){
   const solo=Table.mode()==='solo'&&!cs.length;
   $('othersBox').classList.toggle('hidden',solo||Table.mode()==='lobby');
   const f=Table.focus();
-  $('tbSeats').innerHTML=hs.map(h=>`<div class="s${h.me?' me':''}${h.pid===f?' focus':''}"${h.me?'':` data-pid="${esc(h.pid)}"`}><b>${esc(h.me?'あなた':h.name)}</b><span>${fmt(h.me?Casino.chips():h.chips)}</span>${lastHTML(h.me?Table.mine().last:h.p.last)}</div>`).join('')
-    +cs.map(c=>`<div class="s cpu${c.pid===f?' focus':''}" data-pid="${esc(c.pid)}"><b>${esc(c.name)}</b><span>${fmt(c.chips)}</span>${lastHTML(c.v.last)}</div>`).join('');
+  $('tbSeats').innerHTML=hs.map(h=>`<div class="s${h.me?' me':''}${h.pid===f?' focus':''}"${h.me?'':` data-pid="${esc(h.pid)}"`}><b>${esc(h.me?'あなた':h.name)}</b>${h.me?'':stBadge(h.p.st)}<span>${fmt(h.me?Casino.chips():h.chips)}</span>${lastHTML(h.me?Table.mine().last:h.p.last)}</div>`).join('')
+    +cs.map(c=>`<div class="s cpu${c.pid===f?' focus':''}" data-pid="${esc(c.pid)}"><b>${esc(c.name)}</b>${stBadge(c.v.st)}<span>${fmt(c.chips)}</span>${lastHTML(c.v.last)}</div>`).join('');
 }
-Table.init({game:'slot',title:'Slot',initState:prev=>({id:Table.rid(),cpus:prev?.cpus||{},cpuOn:Table.cpuOn(),battle:prev?.battle||null}),valid:g=>typeof g.id==='string'});
+Table.init({game:'slot',title:'Slot',initState:prev=>({id:Table.rid(),cpus:prev?.cpus||{},cpuOn:Table.cpuOn(),battle:prev?.battle||null}),valid:g=>typeof g.id==='string',
+  focusExtra:pid=>{const h=Table.humans().find(x=>x.pid===pid&&!x.me),c=Table.cpus().find(x=>x.pid===pid);const st=h?h.p.st:c?c.v.st:null;return okSt(st)?'この台は 設定'+st:''}});
 /* ---- 対戦：ホストがターン数を決め、決めた回数で増やしたチップを競う ---- */
 let myBt={id:'',spins:0,net:0},seenDone='',turnsPick=Math.min(100,Math.max(1,Math.floor(+Casino.ls.get('slot-turns')||10)));
 const btOf=s=>{const b=s&&s.battle;return b&&typeof b==='object'&&typeof b.id==='string'&&b.turns>=1&&b.turns<=100&&Array.isArray(b.parts)&&(b.phase==='play'||b.phase==='done')?b:null};
-function myBattle(){const b=btOf(Table.state());if(b&&b.phase==='play'&&isPart(b)&&myBt.id!==b.id){myBt={id:b.id,spins:0,net:0};Table.setMine({bt:myBt})}return b}
+function myBattle(){const b=btOf(Table.state());if(b&&b.phase==='play'&&isPart(b)&&myBt.id!==b.id){myBt={id:b.id,spins:0,net:0};mySt=rollSt();Table.setMine({bt:myBt,st:mySt})}return b}
 const isPart=b=>!!b&&b.parts.some(p=>p.pid===Table.myPid());
 function standings(b){
   if(b.phase==='done'&&Array.isArray(b.final))return b.final;
@@ -305,6 +315,7 @@ function startBattle(){
   const s=Table.state();if(!Table.isHost()||!s)return;
   const b0=btOf(s);if(b0&&b0.phase==='play')return;
   Table.ensureCpus(s);
+  for(const c of Table.cpus(s))s.cpus[c.pid].st=rollSt();
   const parts=[...Table.humans().map(h=>({pid:h.pid,name:h.me?Table.name():h.name})),...Table.cpus(s).map(c=>({pid:c.pid,name:c.name,cpu:true}))];
   const cpu={};parts.filter(p=>p.cpu).forEach(p=>cpu[p.pid]={spins:0,net:0});
   Table.publish({...s,battle:{id:Table.rid(),turns:turnsPick,phase:'play',parts,cpu,at:Date.now()}});
@@ -332,15 +343,15 @@ function renderBattle(){
   const inp=$('btIn');if(inp)inp.onchange=()=>{const v=Math.floor(+inp.value);if(v>=1&&v<=100){turnsPick=v;Casino.ls.set('slot-turns',v)}renderBattle()};
   $('btStart')&&($('btStart').onclick=startBattle);$('btEnd')&&($('btEnd').onclick=endBattle);
 }
-Table.onChange(()=>{myBattle();if(document.activeElement!==$('btIn'))renderBattle();checkEnd();ui()});
+Table.onChange(()=>{if(Table.mode()!=='lobby'&&Table.mine().st!==mySt)Table.setMine({st:mySt});myBattle();if(document.activeElement!==$('btIn'))renderBattle();checkEnd();ui()});
 Table.onChange(renderOthers);
 /* ミニ台：観戦（1人）と対戦中の「みんなの台」で使う */
 const okGrid=g=>Array.isArray(g)&&g.length===3&&g.every(c=>Array.isArray(c)&&c.length===3&&c.every(x=>SYMKEYS.includes(x)));
 const LINE_SVG='<svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true"><line data-l="top" x1="4" y1="50" x2="296" y2="50"/><line data-l="mid" class="mid" x1="4" y1="150" x2="296" y2="150"/><line data-l="bot" x1="4" y1="250" x2="296" y2="250"/><line data-l="d1" x1="12" y1="12" x2="288" y2="288"/><line data-l="d2" x1="12" y1="288" x2="288" y2="12"/></svg>';
-function newMini(cls){const el=document.createElement('div');el.className=cls;el.innerHTML=`<div class="spechead"><b class="mn"></b><span class="mx"></span></div><div class="specwrap"><div class="specgrid"></div>${LINE_SVG}</div><p class="specres"></p>`;return{el,key:'',timer:null}}
+function newMini(cls){const el=document.createElement('div');el.className=cls;el.innerHTML=`<div class="spechead"><b class="mn"></b><span class="msb"></span><span class="mx"></span></div><div class="specwrap"><div class="specgrid"></div>${LINE_SVG}</div><p class="specres"></p>`;return{el,key:'',timer:null}}
 function miniGrid(m,g,hits=[]){m.el.querySelector('.specgrid').innerHTML=Array.from({length:9},(_,i)=>{const r=Math.floor(i/3),k=i%3;const sym=g?g[r][k]:'star';return `<div class="${hits.some(([a,b])=>a===r&&b===k)?'hit':''}">${SVG[sym]}</div>`}).join('')}
-function miniShow(m,pid,name,extra,l,big){
-  m.el.querySelector('.mn').textContent=name;m.el.querySelector('.mx').textContent=extra;
+function miniShow(m,pid,name,extra,l,big,st){
+  m.el.querySelector('.mn').textContent=name;m.el.querySelector('.mx').textContent=extra;m.el.querySelector('.msb').innerHTML=stBadge(st);
   const res=m.el.querySelector('.specres'),lines=m.el.querySelectorAll('.lines line'),grid=m.el.querySelector('.specgrid');
   if(!l||!okGrid(l.g)){if(m.key!==pid+':none'){m.key=pid+':none';miniGrid(m);res.textContent='まだ回していません';res.className='specres';lines.forEach(x=>x.classList.remove('on'))}return}
   const k=pid+':'+l.t;if(k===m.key)return;
@@ -372,7 +383,7 @@ function renderSpec(){
   if(!t||Table.mode()==='lobby'||battleOn()){box.classList.add('hidden');specMini.key='';return}
   box.classList.remove('hidden');
   const l=h?h.p.last:c.v.last;
-  miniShow(specMini,pid,t.name,`さんの台${l&&l.b?' ・ 賭け '+fmt(+l.b):''}`,l,true);
+  miniShow(specMini,pid,t.name,`さんの台${l&&l.b?' ・ 賭け '+fmt(+l.b):''}`,l,true,h?h.p.st:c.v.st);
 }
 Table.onChange(renderSpec);
 /* 対戦中は全員の台を並べて見せる */
@@ -390,7 +401,7 @@ function renderAll(){
     if(grid.children[i]!==m.el)grid.insertBefore(m.el,grid.children[i]||null);
     const h=hs.find(x=>x.pid===r.pid),l=r.cpu?cs[r.pid]?.last:h?.p?.last;
     m.el.classList.toggle('done',r.spins>=b.turns||r.gone);
-    miniShow(m,r.pid,`${i+1}位 ${r.name}`,`${r.spins}/${b.turns} ・ ${r.net>0?'+':r.net<0?'−':'±'}${fmt(Math.abs(r.net))}${r.gone?' ・ 離脱':''}`,l,false);
+    miniShow(m,r.pid,`${i+1}位 ${r.name}`,`${r.spins}/${b.turns} ・ ${r.net>0?'+':r.net<0?'−':'±'}${fmt(Math.abs(r.net))}${r.gone?' ・ 離脱':''}`,l,false,r.cpu?cs[r.pid]?.st:h?.p?.st);
   });
   $('othersBox').classList.add('hidden');
 }
@@ -404,7 +415,8 @@ setInterval(()=>{
     if(rec&&rec.spins>=bp.turns)continue;
     if(Math.random()>(rec?.85:.55))continue;
     const v=s.cpus[c.pid],b=Math.min(v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
-    const g=newGrid(),{wins,back}=evalGrid(g,b);
+    if(!okSt(v.st))v.st=rollSt();
+    const g=newGrid(v.st),{wins,back}=evalGrid(g,b);
     const cj=wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3),ck=back>b&&(cj||Math.random()<(back-b>=b*4?.6:.2))?(cj?2:1):0;
     v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,k:ck,t:Date.now()};ch=true;
     if(rec){rec.spins++;rec.net+=back-b}}
