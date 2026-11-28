@@ -105,7 +105,7 @@ body.spectating .cabinet{display:none}
 <main class="table">
   <header>
     <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Slot</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
-    <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>最後の当たり</span><b id="lastWin">0</b></div>
+    <div class="bank"><span>チップ</span><b data-chips>1,000</b><span id="btBankBox" class="hidden" style="color:#f7d774">対戦チップ <b id="btBank" style="color:#f7d774">1,000</b></span><span>最後の当たり</span><b id="lastWin">0</b></div>
   </header>
   <div class="roombar" id="tbBar"></div>
 
@@ -156,7 +156,7 @@ body.spectating .cabinet{display:none}
     <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷5）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの左から1つ・2つ並ぶだけでも当たり</li><li>例：500賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
     <h3>みんなで遊ぶ・CPU</h3>
-    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li><li><b>対戦</b>：対戦中は全員の台が小さく並び、回る様子や当たりを同時に見られます。ホストがターン数（5・10・20や好きな数）を決めて「対戦開始」。参加者（CPUを含む）がそれぞれ決めた回数だけ回し、チップをいちばん増やした人が優勝です。全員が回し終わると結果発表。ホストは途中で「対戦を終える」こともできます。対戦開始後に入った人は観戦になります</li><li>名前をタップすると、その人の台が上に出て、回転や当たりをそのまま観戦できます。「観戦だけする」で入ると自分は回さずに見るだけになります</li></ul>
+    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li><li><b>対戦</b>：対戦では全員が<b>1,000の対戦チップ</b>からスタートします（ふだんのチップは増えも減りもしません）。対戦チップが0になったらその時点で終了です。対戦中は全員の台が小さく並び、回る様子や当たりを同時に見られます。ホストがターン数（5・10・20や好きな数）を決めて「対戦開始」。参加者（CPUを含む）がそれぞれ決めた回数だけ回し、チップをいちばん増やした人が優勝です。全員が回し終わると結果発表。ホストは途中で「対戦を終える」こともできます。対戦開始後に入った人は観戦になります</li><li>名前をタップすると、その人の台が上に出て、回転や当たりをそのまま観戦できます。「観戦だけする」で入ると自分は回さずに見るだけになります</li></ul>
   </div>
 </div>
 
@@ -190,6 +190,10 @@ const SETW={1:{seven:1,bar:2,bell:2.798,melon:4,cherry:3.597,star:6.242},2:{seve
 const okSt=n=>Number.isInteger(n)&&n>=1&&n<=6;
 const rollSt=()=>1+Math.floor(rand()*6);
 let mySt=rollSt();
+/* 対戦中は全員 1,000 の対戦チップで勝負（ふだんのチップは動かない） */
+const BT_START=1000;
+const inBattle=()=>typeof myBattle==='function'&&(()=>{const b=myBattle();return !!(b&&b.phase==='play'&&isPart(b)&&myBt.id===b.id&&myBt.spins<b.turns&&myBt.bank>0)})();
+const balance=()=>inBattle()?myBt.bank:Casino.chips();
 // 設定は10〜40回のランダムな回数を回すごとに切り替わる
 const rollLeft=()=>10+Math.floor(rand()*31);
 let stLeft=rollLeft();
@@ -214,22 +218,24 @@ function evalGrid(g,stake){
 const newGrid=(st=3)=>[0,1,2].map(()=>[pick(st),pick(st),pick(st)]);
 $('betrow').insertAdjacentHTML('beforeend',BETS.map(v=>`<button class="bb" data-v="${v}">${v}</button>`).join('')+`<span class="amtbox"><input class="amt" id="amt" type="number" inputmode="numeric" min="1" step="1" placeholder="金額" aria-label="1回の賭け金を入力"><button class="maxb" id="maxb" type="button">全額</button></span>`);
 $('betrow').addEventListener('click',e=>{const b=e.target.closest('.bb');if(!b||busy)return;bet=+b.dataset.v;$('amt').value='';Casino.ls.set('slot-bet',bet);ui()});
-$('amt').addEventListener('input',()=>{const v=Math.floor(+$('amt').value);if(v>=1&&!busy){bet=Math.min(v,Math.max(1,Casino.chips()));Casino.ls.set('slot-bet',bet);ui()}});
-$('maxb').addEventListener('click',()=>{if(busy||Casino.chips()<=0)return;bet=Casino.chips();$('amt').value=bet;Casino.ls.set('slot-bet',bet);ui()});
+$('amt').addEventListener('input',()=>{const v=Math.floor(+$('amt').value);if(v>=1&&!busy){bet=Math.min(v,Math.max(1,balance()));Casino.ls.set('slot-bet',bet);ui()}});
+$('maxb').addEventListener('click',()=>{if(busy||balance()<=0)return;bet=balance();$('amt').value=bet;Casino.ls.set('slot-bet',bet);ui()});
 
 const cell=s=>`<div class="sym">${SVG[s]}</div>`;
 function paintStatic(){for(let r=0;r<3;r++){const st=$('s'+r);st.style.transition='none';st.style.transform='translateY(0)';st.innerHTML=showing[r].map(cell).join('')}}
 function clearHits(){document.querySelectorAll('.lines line').forEach(l=>l.classList.remove('on'));document.querySelectorAll('.sym.hit').forEach(c=>c.classList.remove('hit'));document.querySelectorAll('#paytable tr').forEach(t=>t.classList.remove('hit'));$('linekey').textContent=''}
 function ui(){
-  if(!busy&&bet>Casino.chips()&&Casino.chips()>0){if(BETS.includes(bet)){const ok=BETS.filter(v=>v<=Casino.chips());bet=ok.length?ok[ok.length-1]:Casino.chips()}else bet=Casino.chips()}
+  const bal=balance();
+  if(!busy&&bet>bal&&bal>0){if(BETS.includes(bet)){const ok=BETS.filter(v=>v<=bal);bet=ok.length?ok[ok.length-1]:bal}else bet=bal}
   const preset=BETS.includes(bet)&&$('amt').value==='';
-  document.querySelectorAll('.bb').forEach(b=>{b.classList.toggle('on',preset&&+b.dataset.v===bet);b.disabled=busy||+b.dataset.v>Casino.chips()});
+  document.querySelectorAll('.bb').forEach(b=>{b.classList.toggle('on',preset&&+b.dataset.v===bet);b.disabled=busy||+b.dataset.v>bal});
   $('amt').classList.toggle('on',!preset);if(!preset&&document.activeElement!==$('amt'))$('amt').value=bet;
-  $('amt').disabled=busy;$('maxb').disabled=busy||Casino.chips()<=0;
+  $('amt').disabled=busy;$('maxb').disabled=busy||bal<=0;
   const bt=typeof myBattle==='function'?myBattle():null,inB=bt&&bt.phase==='play'&&isPart(bt);
   const left=inB?Math.max(0,bt.turns-myBt.spins):0;
+  $('btBankBox').classList.toggle('hidden',!inB);$('btBank').textContent=fmt(myBt.bank);
   $('spin').textContent='';$('spin').append(inB?(left?`回す（${fmt(bet)}）残り${left}`:'回し終わりました'):`回す（${fmt(bet)}）`);
-  $('spin').disabled=busy||bet>Casino.chips()||(inB&&!left);
+  $('spin').disabled=busy||bet>bal||(inB&&!left);
 }
 function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -237,9 +243,11 @@ const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function spin(){
   if(busy)return;
   {const b=myBattle();if(b&&b.phase==='play'&&isPart(b)&&myBt.spins>=b.turns){say('あなたは回し終わりました','ほかの人が終わるのを待っています');return}}
-  if(bet>Casino.chips()){say('チップが足りません','下の「チップを1,000に戻す」で再開できます','lose');return}
-  busy=true;stake=bet;ui();
-  Casino.add(-stake);
+  const battling=inBattle();
+  if(bet>balance()){say('チップが足りません',battling?'対戦チップが足りません':'下の「チップを1,000に戻す」で再開できます','lose');return}
+  busy=true;stake=bet;spinInBattle=battling;
+  if(battling)myBt={...myBt,bank:myBt.bank-stake};else Casino.add(-stake);
+  ui();
   clearHits();
   say('回っています…');
   // ロングフリーズ：1/10000。発生したら中央に7が必ずそろう
@@ -287,7 +295,7 @@ function finish(grid,kak=0,reachHit=false){
   paintStatic();
   const{wins,back}=evalGrid(grid,stake);
   if(wins.length){
-    if(back>0)Casino.add(back);$('lastWin').textContent=fmt(back);
+    if(back>0){if(spinInBattle)myBt={...myBt,bank:myBt.bank+back};else Casino.add(back)}$('lastWin').textContent=fmt(back);
     for(const w of wins){
       document.querySelector(`.lines line[data-l="${w.id}"]`).classList.add('on');
       document.querySelector(`#paytable tr[data-i="${w.i}"]`).classList.add('hit');
@@ -301,7 +309,7 @@ function finish(grid,kak=0,reachHit=false){
     say(`${wins.length}ライン当たり！　${net>=0?'+':'−'}${fmt(Math.abs(net))}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,net>=0?'win':'');
   }else say(`ハズレ　−${fmt(stake)}`,'もう一度どうぞ','lose');
   const patch={last:{s:grid.map(c=>c[1]),g:grid,l:wins.map(w=>w.id),w:back,b:stake,n:wins.length,k:kak,r:reachHit?1:0,t:Date.now()}};
-  {const b=myBattle();if(b&&b.phase==='play'&&isPart(b)&&myBt.id===b.id&&myBt.spins<b.turns){myBt={...myBt,spins:myBt.spins+1,net:myBt.net+back-stake};patch.bt=myBt}}
+  {const b=myBattle();if(spinInBattle&&b&&b.phase==='play'&&myBt.id===b.id){myBt={...myBt,spins:myBt.spins+1,net:myBt.bank-BT_START};if(myBt.bank<=0)myBt.spins=b.turns;patch.bt=myBt;if(myBt.bank<=0)say('対戦チップがなくなりました','この対戦はここで終了です','lose')}}
   if(--stLeft<=0){mySt=rollSt();stLeft=rollLeft();patch.st=mySt}
   busy=false;Table.setMine(patch);ui();
 }
@@ -319,9 +327,9 @@ function renderOthers(){
 Table.init({game:'slot',title:'Slot',initState:prev=>({id:Table.rid(),cpus:prev?.cpus||{},cpuOn:Table.cpuOn(),battle:prev?.battle||null}),valid:g=>typeof g.id==='string',
   focusExtra:pid=>{const h=Table.humans().find(x=>x.pid===pid&&!x.me),c=Table.cpus().find(x=>x.pid===pid);const st=h?h.p.st:c?c.v.st:null;return okSt(st)?'この台は 設定'+st:''}});
 /* ---- 対戦：ホストがターン数を決め、決めた回数で増やしたチップを競う ---- */
-let myBt={id:'',spins:0,net:0},seenDone='',turnsPick=Math.min(100,Math.max(1,Math.floor(+Casino.ls.get('slot-turns')||10)));
+let spinInBattle=false,myBt={id:'',spins:0,net:0,bank:BT_START},seenDone='',turnsPick=Math.min(100,Math.max(1,Math.floor(+Casino.ls.get('slot-turns')||10)));
 const btOf=s=>{const b=s&&s.battle;return b&&typeof b==='object'&&typeof b.id==='string'&&b.turns>=1&&b.turns<=100&&Array.isArray(b.parts)&&(b.phase==='play'||b.phase==='done')?b:null};
-function myBattle(){const b=btOf(Table.state());if(b&&b.phase==='play'&&isPart(b)&&myBt.id!==b.id){myBt={id:b.id,spins:0,net:0};mySt=rollSt();stLeft=rollLeft();Table.setMine({bt:myBt,st:mySt})}return b}
+function myBattle(){const b=btOf(Table.state());if(b&&b.phase==='play'&&isPart(b)&&myBt.id!==b.id){myBt={id:b.id,spins:0,net:0,bank:BT_START};mySt=rollSt();stLeft=rollLeft();Table.setMine({bt:myBt,st:mySt})}return b}
 const isPart=b=>!!b&&b.parts.some(p=>p.pid===Table.myPid());
 function standings(b){
   if(b.phase==='done'&&Array.isArray(b.final))return b.final;
@@ -337,7 +345,7 @@ function startBattle(){
   Table.ensureCpus(s);
   for(const c of Table.cpus(s)){s.cpus[c.pid].st=rollSt();s.cpus[c.pid].sl=rollLeft()}
   const parts=[...Table.humans().map(h=>({pid:h.pid,name:h.me?Table.name():h.name})),...Table.cpus(s).map(c=>({pid:c.pid,name:c.name,cpu:true}))];
-  const cpu={};parts.filter(p=>p.cpu).forEach(p=>cpu[p.pid]={spins:0,net:0});
+  const cpu={};parts.filter(p=>p.cpu).forEach(p=>cpu[p.pid]={spins:0,net:0,bank:BT_START});
   Table.publish({...s,battle:{id:Table.rid(),turns:turnsPick,phase:'play',parts,cpu,at:Date.now()}});
 }
 function endBattle(){const s=Table.state(),b=btOf(s);if(!Table.isHost()||!b||b.phase!=='play')return;Table.publish({...s,battle:{...b,phase:'done',final:standings(b).map(({gone,...r})=>({...r,gone}))}})}
@@ -347,11 +355,11 @@ function renderBattle(){
   box.classList.remove('hidden');
   const s=Table.state(),b=btOf(s),host=Table.isHost(),me=Table.myPid();
   const setHTML=host?`<div class="bt-set"><span>ターン数</span>${[5,10,20].map(n=>`<button class="bb${turnsPick===n?' on':''}" data-turns="${n}">${n}</button>`).join('')}<input class="amt${[5,10,20].includes(turnsPick)?'':' on'}" id="btIn" type="number" inputmode="numeric" min="1" max="100" placeholder="入力" value="${[5,10,20].includes(turnsPick)?'':turnsPick}" aria-label="ターン数を入力"><button class="btn main mini" id="btStart">${b&&b.phase==='done'?'もう一度対戦':'対戦開始'}（${turnsPick}ターン）</button></div>`:'';
-  const rows=(list,turns)=>`<table class="rank">${list.map((r,i)=>`<tr class="${r.pid===me?'me':''}${i===0&&b.phase==='done'?' top':''}"><td>${i+1}</td><td>${esc(r.pid===me?'あなた':r.name)}${r.gone?'（離脱）':''}<div class="bar"><i style="width:${Math.round(100*r.spins/turns)}%"></i></div></td><td class="n">${r.spins}/${turns}</td><td class="n ${r.net>0?'win':r.net<0?'lose':''}">${r.net>0?'+':r.net<0?'−':'±'}${fmt(Math.abs(r.net))}</td></tr>`).join('')}</table>`;
-  if(!b){box.innerHTML=`<h2>スロット対戦<small>決めたターン数で、いちばんチップを増やした人が優勝</small></h2>`+(host?setHTML:`<p>ホストがターン数を決めて対戦を始めると、ここに順位が出ます。</p>`);}
+  const rows=(list,turns)=>`<table class="rank">${list.map((r,i)=>`<tr class="${r.pid===me?'me':''}${i===0&&b.phase==='done'?' top':''}"><td>${i+1}</td><td>${esc(r.pid===me?'あなた':r.name)}${r.gone?'（離脱）':''}<div class="bar"><i style="width:${Math.round(100*r.spins/turns)}%"></i></div></td><td class="n">${r.spins}/${turns}</td><td class="n">${fmt(BT_START+r.net)}<br><small class="${r.net>0?'win':r.net<0?'lose':''}">${r.net>0?'+':r.net<0?'−':'±'}${fmt(Math.abs(r.net))}</small></td></tr>`).join('')}</table>`;
+  if(!b){box.innerHTML=`<h2>スロット対戦<small>全員 1,000 の対戦チップからスタート。決めたターン数でいちばん増やした人が優勝</small></h2>`+(host?setHTML:`<p>ホストがターン数を決めて対戦を始めると、ここに順位が出ます。</p>`);}
   else if(b.phase==='play'){
     const st=standings(b),left=isPart(b)?Math.max(0,b.turns-myBt.spins):null;
-    box.innerHTML=`<h2>対戦中<small>全${b.turns}ターン</small></h2>`+(left===null?'<p>この対戦には参加していません（観戦中）</p>':`<p class="bt-me">${left?`あなた：残り ${left} ターン`:'あなたは回し終わりました。ほかの人を待っています'}</p>`)+rows(st,b.turns)+(host?'<div class="bt-set"><button class="btn mini" id="btEnd">対戦を終える</button></div>':'');
+    box.innerHTML=`<h2>対戦中<small>全${b.turns}ターン ・ 全員1,000からスタート</small></h2>`+(left===null?'<p>この対戦には参加していません（観戦中）</p>':`<p class="bt-me">${left&&myBt.bank>0?`あなた：残り ${left} ターン ・ 対戦チップ ${fmt(myBt.bank)}`:'あなたは終了しました。ほかの人を待っています'}</p>`)+rows(st,b.turns)+(host?'<div class="bt-set"><button class="btn mini" id="btEnd">対戦を終える</button></div>':'');
   }else{
     const st=standings(b),w=st[0];
     box.innerHTML=`<h2>結果発表<small>全${b.turns}ターン</small></h2>`+(w?`<div class="crown">優勝　${esc(w.pid===me?'あなた':w.name)}　${w.net>0?'+':w.net<0?'−':'±'}${fmt(Math.abs(w.net))}</div>`:'')+rows(st,b.turns)+(host?setHTML:'<p>ホストが次の対戦を始めるのを待っています</p>');
@@ -434,9 +442,9 @@ setInterval(()=>{
   const b=btOf(s),bp=b&&b.phase==='play'?b:null;
   for(const c of Table.cpus(s)){
     const rec=bp&&bp.cpu&&bp.cpu[c.pid];
-    if(rec&&rec.spins>=bp.turns)continue;
+    if(rec&&(rec.spins>=bp.turns||rec.bank<=0))continue;
     if(Math.random()>(rec?.85:.55))continue;
-    const v=s.cpus[c.pid],b=Math.min(v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
+    const v=s.cpus[c.pid],b=Math.min(rec?(rec.bank??BT_START):v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
     if(!okSt(v.st))v.st=rollSt();
     if(!(v.sl>0))v.sl=rollLeft();
     if(--v.sl<=0){v.st=rollSt();v.sl=rollLeft()}
@@ -444,8 +452,9 @@ setInterval(()=>{
     const{wins,back}=evalGrid(g,b);
     const ck=cfz?3:wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3)?2:wins.some(w=>['bell','bar'].includes(PAY[w.i][0])&&PAY[w.i][1]===3)&&Math.random()<.5?1:0;
     const cr=!ck&&wins.some(w=>PAY[w.i][1]===3&&['seven','bar','bell'].includes(PAY[w.i][0]))?1:0;
-    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,k:ck,r:cr,t:Date.now()};ch=true;
-    if(rec){rec.spins++;rec.net+=back-b}}
+    if(!rec){v.chips+=back-b;if(v.chips<10)v.chips=1000}
+    v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,k:ck,r:cr,t:Date.now()};ch=true;
+    if(rec){rec.bank=(rec.bank??BT_START)+back-b;rec.spins++;rec.net=rec.bank-BT_START;if(rec.bank<=0)rec.spins=bp.turns}}
   if(ch)Table.publish({...s});
   checkEnd();
 },2800);
