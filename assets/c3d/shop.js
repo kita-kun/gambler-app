@@ -17,7 +17,7 @@
   const light=new THREE.PointLight(0xfff0d0,.8,7,1.6);light.position.set(X,2.8,Z+.8);scene.add(light);
   // 棚の上の見本（ゆっくり回る）
   const samples=[];
-  Avatar.ITEMS.forEach((it,i)=>{const m=Avatar.makeItem(it.id);const row=Math.floor(i/4),col=i%4;m.position.set(X-1.5+col*1.0,[1.6,2.3][row]+.06,shelfZ-.15);m.scale.setScalar(it.id==='suit'?1.2:1.6);scene.add(m);samples.push(m)});
+  Avatar.ITEMS.filter(it=>it.slot!=='costume').forEach((it,i)=>{const m=Avatar.makeItem(it.id);const row=Math.floor(i/4),col=i%4;m.position.set(X-1.5+col*1.0,[1.6,2.3][row]+.06,shelfZ-.15);m.scale.setScalar(it.id==='suit'?1.2:1.6);scene.add(m);samples.push(m)});
   // 店員
   const clerk=dealer(X+1.45,Z+.95,Math.PI,0x1f3f7a);
   // 看板
@@ -30,8 +30,9 @@
   const cost=it=>Math.round(it.price/Coins.RATE);
   function render(el){
     const inv=Avatar.inv;
-    el.innerHTML=`<div class="shopgrid">${Avatar.ITEMS.map(it=>{const own=inv.owned.includes(it.id),on=inv.equip[it.slot]===it.id;
-      return `<div class="item${on?' on':''}"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small><span class="pr">景品コイン ${fmt(cost(it))}枚</span>${own?`<button class="btn mini${on?' main':''}" data-eq="${it.id}">${on?'身につけている（外す）':'身につける'}</button>`:`<button class="btn mini main" data-buy="${it.id}">コインで買う</button>`}</div>`}).join('')}</div>
+    const cardOf=it=>{const own=inv.owned.includes(it.id),on=inv.equip[it.slot]===it.id;
+      return `<div class="item${on?' on':''}"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small><span class="pr">景品コイン ${fmt(cost(it))}枚</span>${own?`<button class="btn mini${on?' main':''}" data-eq="${it.id}">${on?'身につけている（外す）':'身につける'}</button>`:`<button class="btn mini main" data-buy="${it.id}">コインで買う</button>`}</div>`};
+    el.innerHTML=`<h3 class="shoph">動物の着ぐるみ（全身・各コイン1,000枚）</h3><div class="shopgrid">${Avatar.ITEMS.filter(it=>it.slot==='costume').map(cardOf).join('')}</div><h3 class="shoph">小物</h3><div class="shopgrid">${Avatar.ITEMS.filter(it=>it.slot!=='costume').map(cardOf).join('')}</div>
       <p class="note" style="text-align:center;margin:6px 0 0">景品コインは左奥の換金所でチップから替えられます（100チップ＝1枚）。買った物はアバターが身につけます。3人称視点（Vキー／上の「視点」）で見られます。帽子は1つ、ほかは場所ごとに1つずつ</p>`;
     el.querySelectorAll('[data-buy]').forEach(b=>{const it=Avatar.ITEMS.find(x=>x.id===b.dataset.buy);b.disabled=busy||Coins.get()<cost(it);b.onclick=()=>buy(it,el)});
     el.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>{Avatar.equip(b.dataset.eq);render(el)});
@@ -40,7 +41,7 @@
     if(busy)return;if(Coins.get()<cost(it)){say('景品コインが足りません',`${it.name}は コイン${fmt(cost(it))}枚です。左奥の換金所でチップをコインに替えられます`,'lose');return}
     busy=true;Coins.spend(cost(it));Avatar.buy(it.id);Rec.shop(cost(it),it.name);
     Fx.sound('coin');if(it.price>=10000){Fx.burst(60,{confetti:true});Fx.sound('big')}
-    say(`${it.name}を買いました`,`景品コイン −${fmt(cost(it))}枚 ・ さっそく身につけました`,'win');
+    say(`${it.name}を買いました`,`景品コイン −${fmt(cost(it))}枚 ・ さっそく身につけました（上の「着せ替え」でいつでも着替えられます）`,'win');
     clerk.armR.rotation.x=-1.4;setTimeout(()=>clerk.armR.rotation.x=-.35,900);
     busy=false;render(el);
   }

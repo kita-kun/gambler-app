@@ -28,6 +28,14 @@ body{touch-action:none;-webkit-user-select:none;user-select:none}
 body.seated #cross,body.third #cross{display:none}
 .exch .rate{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;align-items:baseline;margin:0 0 8px}.exch .rate b{color:var(--brass);font-size:17px}
 .exch .bb.on{background:var(--brass);color:#1c1405}
+.ward{position:fixed;left:0;right:0;bottom:0;z-index:8;background:linear-gradient(rgba(9,32,22,.88),rgba(7,26,18,.97));border-top:2px solid var(--brass);border-radius:20px 20px 0 0;padding:10px max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));max-height:46vh;overflow-y:auto;touch-action:pan-y}
+.ward h2{margin:0;font:900 22px "Playfair Display",serif;color:var(--brass)}
+.ward h3,.shoph{margin:10px 0 6px;font-size:15px;color:var(--brass)}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px}
+.wcard{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);font:inherit;cursor:pointer;min-height:56px;text-align:left}
+.wcard b{font-size:15px}.wcard small{font-size:12px;color:var(--muted)}
+.wcard.on{border-color:var(--brass);background:rgba(217,178,95,.2)}.wcard.on small{color:var(--brass)}
+body.warding #cross,body.warding #prompt,body.warding #hint{display:none!important}
 .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:8px}
 .shopgrid .item{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:rgba(0,0,0,.25)}
 .shopgrid .item.on{border-color:var(--brass);background:rgba(217,178,95,.12)}
@@ -104,8 +112,10 @@ body.seated #cross,body.third #cross{display:none}
     <ul><li>カウンターに近づいて「座る」と、チップでお酒を買えます（ビール50〜シャンパン500）</li><li>バーテンダーが用意して、目の前のグラスに注いでくれます。飲むと少しの間ほろ酔いになり、歩くと視界がゆれます</li></ul>
     <h3>視点と名前</h3>
     <ul><li>上の「視点」ボタンか V キーで、1人称と3人称（自分のアバターを後ろから見る）を切り替えられます</li><li>「名前」ボタンで名前を設定すると、アバターの頭の上に表示されます</li></ul>
+    <h3>着せ替え</h3>
+    <ul><li>上の「着せ替え」ボタン（PCは C キー）をタップすると、どこにいても着せ替えメニューが開きます。カメラが自分を正面から映すので、着た姿を見ながら1タップで着替えられます</li></ul>
     <h3>売店</h3>
-    <ul><li>左奥の<b>換金所</b>で、チップを<b>景品コイン</b>に替えられます（100チップ＝1枚、チップには戻せません）</li><li>右手前の角の売店で、景品コインを使って小物（キャップ3枚〜金のトロフィー300枚）を買えます</li><li>買った物はアバターが身につけ、3人称視点で見られます。売店でいつでも付け外しできます</li></ul>
+    <ul><li>左奥の<b>換金所</b>で、チップを<b>景品コイン</b>に替えられます（100チップ＝1枚、チップには戻せません）</li><li>右手前の角の売店で、景品コインを使って小物（キャップ3枚〜金のトロフィー300枚）と、動物の着ぐるみ16種（ネズミ・ウシ・トラ・ウサギ・ウマ・ヒツジ・サル・イヌ・イノシシ・ネコ・ブタ・ヤギ・シカ・イタチ・モルモット・ニワトリ、各1,000枚）を買えます</li><li>買った物はアバターが身につけ、3人称視点で見られます。売店でいつでも付け外しできます</li></ul>
     <h3>BGM</h3>
     <p>画面に触れるとラウンジジャズが流れます。上の「BGM」ボタンでオン・オフできます。</p>
     <p class="note">みんなで対戦や観戦は、今は2D版のページで遊べます。</p>
@@ -119,6 +129,7 @@ body.seated #cross,body.third #cross{display:none}
 <script src="assets/c3d/world.js"></script>
 <script src="assets/c3d/kit.js"></script>
 <script src="assets/c3d/records.js"></script>
+<script src="assets/c3d/costumes.js"></script>
 <script src="assets/c3d/avatar.js"></script>
 <script src="assets/c3d/decor.js"></script>
 <script src="assets/c3d/roulette.js"></script>

@@ -14,6 +14,7 @@ const Avatar=(()=>{
     {id:'suit',name:'赤いスーツ',price:5000,slot:'body',desc:'ベルベットの真っ赤なスーツ'},
     {id:'crown',name:'王冠',price:10000,slot:'hat',desc:'宝石つきの金の王冠'},
     {id:'trophy',name:'金のトロフィー',price:30000,slot:'hand',desc:'大勝ちの証。手に持って歩ける'},
+    ...Costumes.ITEMS,
   ];
   const gold=()=>mat({color:0xd9b25f,metalness:.9,roughness:.22});
   function makeItem(id){
@@ -39,8 +40,10 @@ const Avatar=(()=>{
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.22,.24,.6,16),shirt);body.position.y=1.25;A.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.16,18,14),skin);head.position.y=1.74;A.add(head);
   const hair=new THREE.Mesh(new THREE.SphereGeometry(.165,18,12,0,Math.PI*2,0,Math.PI*.55),mat({color:0x2a1a12}));hair.position.y=1.76;hair.rotation.x=-.2;A.add(hair);
-  [-.055,.055].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),mat({color:0x1b1b1f}));e.position.set(x,1.76,.145);A.add(e)});
+  const eyes=[-.055,.055].map(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),mat({color:0x1b1b1f}));e.position.set(x,1.76,.145);A.add(e);return e});
   const arms=[-1,1].map(s=>{const pv=new THREE.Group();pv.position.set(s*.28,1.5,0);const a=new THREE.Mesh(new THREE.CylinderGeometry(.06,.05,.56,10),shirt);a.position.y=-.28;pv.add(a);const h=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),skin);h.position.y=-.6;pv.add(h);pv.rotation.z=s*.08;A.add(pv);return pv});
+  const shoeMat=legs[0].children[1].material;
+  const costumeCache={};let costumeGroup=null;
   const anchors={hat:new THREE.Group(),eyes:new THREE.Group(),neck:new THREE.Group(),wrist:new THREE.Group(),hand:new THREE.Group()};
   anchors.hat.position.set(0,1.86,0);anchors.eyes.position.set(0,1.765,.15);anchors.neck.position.set(0,1.5,0);A.add(anchors.hat,anchors.eyes,anchors.neck);
   anchors.wrist.position.set(0,-.5,0);arms[0].add(anchors.wrist);anchors.hand.position.set(0,-.66,.02);arms[1].add(anchors.hand);
@@ -49,6 +52,17 @@ const Avatar=(()=>{
     for(const[slot,id]of Object.entries(inv.equip||{})){if(!id||!inv.owned.includes(id))continue;if(slot==='body')continue;const it=makeItem(id);if(slot==='hand'){it.rotation.x=.9;it.scale.setScalar(1.7)}anchors[slot]?.add(it)}
     const red=inv.equip.body==='suit'&&inv.owned.includes('suit');shirt.color.set(red?0x9a1022:0x2a3f6a);
     hair.visible=!['silk','crown'].includes(inv.equip.hat);
+    // 全身コスチューム
+    if(costumeGroup){A.remove(costumeGroup);costumeGroup=null}
+    const cid=inv.equip.costume&&inv.owned.includes(inv.equip.costume)?inv.equip.costume:null;
+    const C=cid?(costumeCache[cid]||(costumeCache[cid]=Costumes.build(cid))):null;
+    const furM=C?C.fur:null;
+    body.material=C?furM:shirt;hips.material=C?furM:pants;
+    legs.forEach(l=>{l.children[0].material=C?furM:pants;l.children[1].material=C?C.paw:shoeMat});
+    arms.forEach(a=>{a.children[0].material=C?furM:shirt;a.children[1].material=C?C.paw:skin});
+    head.material=C?C.face:skin;
+    eyes.forEach(e=>e.visible=!C);
+    if(C){hair.visible=false;costumeGroup=C.group;A.add(costumeGroup)}
   }
   applyEquip();
 
@@ -71,7 +85,7 @@ const Avatar=(()=>{
   let view=ls.get('c3d-view')==='third'?'third':'first';
   const camPos=new THREE.Vector3(),lookAt=new THREE.Vector3();let walkT=0,prev=player.pos.clone();
   function setView(v){view=v;ls.set('c3d-view',v);document.body.classList.toggle('third',v==='third');$('viewBtn')&&($('viewBtn').textContent=v==='third'?'視点：3人称':'視点：1人称');if(v==='third')snap=true}
-  let snap=true;
+  let snap=true,preview=false;
   C3D.camHook=dt=>{
     // アバターの位置と歩く動き
     A.visible=view==='third';
@@ -81,6 +95,7 @@ const Avatar=(()=>{
     const sw=sp>.3?Math.sin(walkT)*.55:0;
     legs[0].rotation.x=sw;legs[1].rotation.x=-sw;arms[0].rotation.x=-sw*.8;arms[1].rotation.x=inv.equip.hand==='trophy'?-.9:sw*.8;
     A.position.y=sp>.3?Math.abs(Math.sin(walkT))*.03:0;
+    if(preview){A.visible=true;const fx2=-Math.sin(player.yaw),fz2=-Math.cos(player.yaw);camPos.set(player.pos.x+fx2*2.3,1.55,player.pos.z+fz2*2.3);camera.position.copy(camPos);lookAt.set(player.pos.x,1.25,player.pos.z);camera.lookAt(lookAt);snap=true;return true}
     if(view!=='third')return false;
     // カメラは後ろ上から
     const back=2.7,fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
@@ -106,10 +121,27 @@ const Avatar=(()=>{
   $('nameOk').onclick=()=>{const v=$('nameIn3').value.trim().slice(0,12);if(v){name=v;ls.set('bj-name',v)}paintTag();closeName()};
   $('nameCancel').onclick=closeName;
   $('nameIn3').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('nameOk').click();if(e.key==='Escape')closeName()});
+  /* ---- 着せ替え（ワンタップで開く） ---- */
+  const wb=document.createElement('button');wb.className='btn mini main';wb.id='wardBtn';wb.type='button';wb.textContent='着せ替え';
+  wb.onclick=e=>{e.stopPropagation();openWard()};brand.appendChild(wb);
+  document.body.insertAdjacentHTML('beforeend',`<section class="ward hidden" id="ward" aria-label="着せ替え"><div class="phead"><h2>着せ替え</h2><div class="g-row"><button class="btn mini" id="wardOff">全部外す</button><button class="btn mini" id="wardClose">閉じる</button></div></div><div id="wardBody"></div></section>`);
+  function renderWard(){
+    const own=ITEMS.filter(it=>inv.owned.includes(it.id));
+    const acc=own.filter(it=>it.slot!=='costume'),cos=own.filter(it=>it.slot==='costume');
+    const card=it=>{const on=inv.equip[it.slot]===it.id;return `<button type="button" class="wcard${on?' on':''}" data-w="${it.id}"><b>${esc(it.name)}</b><small>${on?'着ている（タップで外す）':'タップで着る'}</small></button>`};
+    $('wardBody').innerHTML=!own.length?'<p class="note" style="text-align:center">まだ何も持っていません。左奥の換金所でチップを景品コインに替えて、右手前の売店で買えます。</p>'
+      :(cos.length?`<h3>動物コスチューム</h3><div class="wgrid">${cos.map(card).join('')}</div>`:'')+(acc.length?`<h3>小物</h3><div class="wgrid">${acc.map(card).join('')}</div>`:'');
+    $('wardBody').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{equipToggle(b.dataset.w);renderWard()});
+  }
+  function equipToggle(id){const it=ITEMS.find(x=>x.id===id);if(!it||!inv.owned.includes(id))return;inv.equip[it.slot]=inv.equip[it.slot]===id?null:id;saveInv()}
+  function openWard(){if(C3D.mode!=='walk'){Fx.sound('tick');return}if(document.pointerLockElement)document.exitPointerLock();renderWard();$('ward').classList.remove('hidden');preview=true;document.body.classList.add('warding')}
+  function closeWard(){$('ward').classList.add('hidden');preview=false;snap=true;document.body.classList.remove('warding')}
+  $('wardClose').onclick=closeWard;$('wardOff').onclick=()=>{inv.equip={};saveInv();renderWard()};
+  addEventListener('keydown',e=>{if(e.code==='Escape'&&preview)closeWard();if(e.code==='KeyC'&&!/INPUT|TEXTAREA/.test(e.target.tagName)&&C3D.mode==='walk')preview?closeWard():openWard()});
   setView(view);paintTag();
   if(!name)setTimeout(openName,800);
 
   return{ITEMS,makeItem,get inv(){return inv},buy(id){const it=ITEMS.find(x=>x.id===id);if(!it||inv.owned.includes(id))return false;inv.owned.push(id);inv.equip[it.slot]=id;saveInv();return true},
-    equip(id){const it=ITEMS.find(x=>x.id===id);if(!it||!inv.owned.includes(id))return;inv.equip[it.slot]=inv.equip[it.slot]===id?null:id;saveInv()},
+    equip:equipToggle,openWard,
     get view(){return view},setView,get name(){return name}};
 })();
