@@ -1,0 +1,130 @@
+/* 当たり演出：金額のカウントアップ、コイン・紙吹雪、光と揺れ、効果音。単体で動く（ほかの部品に依存しない） */
+const Fx=(()=>{
+  const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let muted=false;try{muted=localStorage.getItem('fx-muted')==='1'}catch(e){}
+  let ac=null;
+  function audio(){if(muted)return null;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+  function tone(f,t0,d,type='sine',vol=.18,slide=0){
+    const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
+    o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);
+    o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05);
+  }
+  const N=n=>440*Math.pow(2,(n-69)/12);
+  const sounds={
+    tick(){tone(1400,0,.05,'square',.05)},
+    stop(){tone(180,0,.09,'triangle',.22,.6)},
+    reach(){for(let i=0;i<6;i++)tone(N(72+i*2),i*.07,.12,'square',.07)},
+    coin(){tone(N(88),0,.09,'square',.08);tone(N(95),.07,.35,'square',.08)},
+    win(){[76,79,84].forEach((n,i)=>tone(N(n),i*.09,.28,'triangle',.18));sounds.coin()},
+    big(){[72,76,79,84,79,84,88].forEach((n,i)=>tone(N(n),i*.11,.3,'square',.09));[48,55,60].forEach((n,i)=>tone(N(n),i*.33,.5,'triangle',.2));for(let i=0;i<8;i++)setTimeout(sounds.coin,300+i*140)},
+    mega(){sounds.big();setTimeout(()=>{[84,88,91,96].forEach((n,i)=>tone(N(n),i*.1,.6,'square',.08));tone(N(36),0,1.2,'sawtooth',.08)},850);for(let i=0;i<14;i++)setTimeout(sounds.coin,900+i*110)},
+  };
+
+  /* 画面 */
+  let layer=null,canvas=null,ctx=null,parts=[],raf=0;
+  function mount(){
+    if(layer)return;
+    const st=document.createElement('style');st.textContent=`
+.fx-layer{position:fixed;inset:0;pointer-events:none;z-index:60;display:grid;place-items:center;overflow:hidden}
+.fx-layer canvas{position:absolute;inset:0;width:100%;height:100%}
+.fx-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,236,150,.85),rgba(255,200,60,.25) 40%,transparent 70%);animation:fxflash .7s ease-out forwards}
+@keyframes fxflash{from{opacity:1}to{opacity:0}}
+.fx-banner{position:relative;text-align:center;animation:fxpop .55s cubic-bezier(.2,1.6,.4,1) both;padding:22px 34px;filter:drop-shadow(0 10px 30px rgba(0,0,0,.55))}
+.fx-banner.out{animation:fxout .35s ease-in forwards}
+@keyframes fxpop{from{transform:scale(.2) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes fxout{to{transform:scale(1.25);opacity:0}}
+.fx-rays{position:absolute;left:50%;top:50%;width:min(160vw,1100px);aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(rgba(255,215,90,.34) 0 9deg,transparent 9deg 18deg);border-radius:50%;mask:radial-gradient(circle,#000 18%,transparent 62%);-webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);animation:fxspin 6s linear infinite;z-index:-1}
+@keyframes fxspin{to{rotate:360deg}}
+.fx-title{font:900 clamp(44px,13vw,110px)/.95 "Playfair Display",Georgia,serif;letter-spacing:.02em;background:linear-gradient(180deg,#fff7cf 0%,#ffd75a 38%,#e0952a 62%,#fff1b0 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:2px rgba(90,40,0,.55);white-space:nowrap}
+.fx-tier-win .fx-title{font-size:clamp(36px,9vw,64px)}
+.fx-tier-mega .fx-title,.fx-tier-jackpot .fx-title{animation:fxpulse .5s ease-in-out infinite alternate}
+@keyframes fxpulse{to{transform:scale(1.07);filter:brightness(1.25)}}
+.fx-label{font:900 clamp(18px,4.4vw,28px)/1.2 "Zen Kaku Gothic New",system-ui,sans-serif;color:#fff;margin-top:6px;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+.fx-amt{font:900 clamp(34px,9vw,72px)/1 "Playfair Display",Georgia,serif;color:#fff;margin-top:8px;text-shadow:0 0 18px rgba(255,215,90,.9),0 3px 0 rgba(0,0,0,.45);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fx-shake{animation:fxshake .5s linear 2}
+@keyframes fxshake{0%,100%{transform:none}20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-5px,-2px)}80%{transform:translate(5px,4px)}}
+.fx-mute{min-height:40px;min-width:44px;padding:0 10px;border-radius:12px;border:2px solid #d9b25f;background:transparent;color:#f3efe2;font:700 14px "Zen Kaku Gothic New",sans-serif;cursor:pointer;white-space:nowrap;flex:none}
+.fx-reach{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4}
+.fx-reach b{font:900 clamp(34px,8vw,60px) "Zen Kaku Gothic New",sans-serif;color:#fff;background:linear-gradient(90deg,#e8452c,#f7c948);padding:4px 22px;border-radius:14px;box-shadow:0 0 30px rgba(247,201,72,.8);animation:fxreach .35s ease-in-out infinite alternate}
+@keyframes fxreach{from{transform:scale(.92) rotate(-3deg)}to{transform:scale(1.06) rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.fx-rays,.fx-title,.fx-reach b{animation:none!important}}`;
+    document.head.appendChild(st);
+    layer=document.createElement('div');layer.className='fx-layer';layer.setAttribute('aria-hidden','true');
+    canvas=document.createElement('canvas');layer.appendChild(canvas);document.body.appendChild(layer);
+    ctx=canvas.getContext('2d');
+  }
+  function size(){const d=devicePixelRatio||1;canvas.width=innerWidth*d;canvas.height=innerHeight*d;ctx.setTransform(d,0,0,d,0,0)}
+  const COLORS=['#ffd75a','#ff5d73','#4fc1e8','#7be07b','#b07ce8','#fff'];
+  function burst(n,{x=innerWidth/2,y=innerHeight*.55,confetti=false,spread=1}={}){
+    if(reduce())return;size();
+    for(let i=0;i<n;i++){
+      const a=-Math.PI/2+(Math.random()-.5)*Math.PI*1.3*spread,sp=6+Math.random()*10*spread;
+      const coin=!confetti||Math.random()<.4;
+      parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,g:.32+Math.random()*.1,r:coin?7+Math.random()*7:5+Math.random()*5,rot:Math.random()*6,vr:(Math.random()-.5)*.4,coin,c:COLORS[i%COLORS.length],life:0,max:110+Math.random()*60});
+    }
+    if(!raf)raf=requestAnimationFrame(step);
+  }
+  function rain(n){if(reduce())return;size();for(let i=0;i<n;i++)parts.push({x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.6,vx:(Math.random()-.5)*2,vy:2+Math.random()*3,g:.08,r:5+Math.random()*6,rot:Math.random()*6,vr:(Math.random()-.5)*.3,coin:Math.random()<.35,c:COLORS[i%COLORS.length],life:0,max:260});if(!raf)raf=requestAnimationFrame(step)}
+  function step(){
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    parts=parts.filter(p=>p.life<p.max&&p.y<innerHeight+40);
+    for(const p of parts){
+      p.life++;p.vy+=p.g;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;
+      ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=Math.min(1,(p.max-p.life)/30);
+      if(p.coin){const w=Math.abs(Math.cos(p.rot))*p.r+1;const gr=ctx.createLinearGradient(-w,-p.r,w,p.r);gr.addColorStop(0,'#fff3b0');gr.addColorStop(.5,'#f2b833');gr.addColorStop(1,'#a86f12');ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(0,0,w,p.r,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(120,70,0,.6)';ctx.lineWidth=1.2;ctx.stroke()}
+      else{ctx.rotate(p.rot);ctx.fillStyle=p.c;ctx.fillRect(-p.r/2,-p.r*.8,p.r,p.r*1.6)}
+      ctx.restore();
+    }
+    raf=parts.length?requestAnimationFrame(step):0;
+    if(!raf)ctx.clearRect(0,0,innerWidth,innerHeight);
+  }
+  let bannerEl=null,bannerT=0;
+  function countUp(el,to,ms){
+    if(reduce()||ms<=0){el.textContent='+'+to.toLocaleString('ja-JP');return}
+    const t0=performance.now();let lastTick=0;
+    const f=now=>{const k=Math.min(1,(now-t0)/ms),e=1-Math.pow(1-k,3),v=Math.round(to*e);el.textContent='+'+v.toLocaleString('ja-JP');
+      if(now-lastTick>70&&k<1){sounds.tick();lastTick=now}if(k<1)requestAnimationFrame(f)};
+    requestAnimationFrame(f);
+  }
+  /* 当たり演出。net＝増えたチップ、stake＝賭けた額 */
+  function win({net,stake=1,label='',jackpot=false,from=null}){
+    if(!(net>0))return;mount();
+    const r=net/Math.max(1,stake);
+    const tier=jackpot?'jackpot':r>=15?'mega':r>=4?'big':'win';
+    const title={win:'WIN',big:'BIG WIN',mega:'MEGA WIN',jackpot:'JACKPOT'}[tier];
+    let x=innerWidth/2,y=innerHeight*.55;
+    if(from){const b=from.getBoundingClientRect();if(b.width){x=b.left+b.width/2;y=b.top+b.height/2}}
+    if(bannerEl){bannerEl.remove();clearTimeout(bannerT)}
+    const fl=document.createElement('div');fl.className='fx-flash';layer.appendChild(fl);setTimeout(()=>fl.remove(),800);
+    const bn=document.createElement('div');bn.className='fx-banner fx-tier-'+tier;
+    bn.innerHTML=(tier==='win'?'':'<div class="fx-rays"></div>')+`<div class="fx-title">${title}</div>`+(label?`<div class="fx-label"></div>`:'')+`<div class="fx-amt">+0</div>`;
+    if(label)bn.querySelector('.fx-label').textContent=label;
+    layer.appendChild(bn);bannerEl=bn;
+    const dur={win:900,big:1600,mega:2400,jackpot:3000}[tier];
+    countUp(bn.querySelector('.fx-amt'),Math.round(net),dur);
+    if(tier==='win'){sounds.win();burst(26,{x,y})}
+    else if(tier==='big'){sounds.big();burst(70,{x,y,confetti:true});setTimeout(()=>burst(40,{confetti:true,spread:1.3}),500)}
+    else{sounds.mega();burst(110,{confetti:true,spread:1.4});rain(140);setTimeout(()=>burst(80,{x:innerWidth*.2,confetti:true}),400);setTimeout(()=>burst(80,{x:innerWidth*.8,confetti:true}),700);
+      if(!reduce()){document.body.classList.remove('fx-shake');void document.body.offsetWidth;document.body.classList.add('fx-shake');setTimeout(()=>document.body.classList.remove('fx-shake'),1100)}
+      setTimeout(()=>{const f2=document.createElement('div');f2.className='fx-flash';layer.appendChild(f2);setTimeout(()=>f2.remove(),800)},900)}
+    navigator.vibrate&&tier!=='win'&&navigator.vibrate(tier==='big'?[60,40,60]:[80,50,80,50,200]);
+    bannerT=setTimeout(()=>{bn.classList.add('out');setTimeout(()=>{bn.remove();if(bannerEl===bn)bannerEl=null},400)},dur+({win:700,big:1200,mega:1800,jackpot:2400}[tier]));
+    return tier;
+  }
+  /* スロットのリーチ */
+  function reach(container){
+    mount();sounds.reach();
+    const d=document.createElement('div');d.className='fx-reach';d.innerHTML='<b>リーチ！</b>';
+    container.appendChild(d);return()=>d.remove();
+  }
+  function muteButton(){
+    const b=document.createElement('button');b.className='fx-mute';b.type='button';
+    const paint=()=>{b.textContent=muted?'音：オフ':'音：オン';b.setAttribute('aria-pressed',String(!muted))};
+    b.onclick=()=>{muted=!muted;try{localStorage.setItem('fx-muted',muted?'1':'0')}catch(e){}paint();if(!muted)sounds.coin()};
+    paint();return b;
+  }
+  function addMute(){const host=document.querySelector('.brand');if(host&&!host.querySelector('.fx-mute'))host.appendChild(muteButton())}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addMute);else addMute();
+  return{win,reach,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
+})();

@@ -177,6 +177,7 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
   </div>
 </div>
 
+<script src="assets/fx.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -441,6 +442,7 @@ function applyResult(g){
   if(!h||me.applied===k)return;
   me.applied=k;const net=Math.round(+h.net||0);me.chips=Math.max(0,me.chips+net);
   if(net>0)me.wins++;else if(net<0)me.losses++;
+  if(net>0&&typeof Fx!=='undefined')setTimeout(()=>Fx.win({net,stake:+h.b||1,label:h.res==='ブラックジャック'?'ブラックジャック！':h.res}),350);
   me.bet=Math.min(me.bet,me.chips);me.ready='';save();pushMe();
 }
 

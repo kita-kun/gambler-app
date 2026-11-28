@@ -25,6 +25,11 @@
 .lines line{stroke:var(--brass);stroke-width:2;opacity:.45;vector-effect:non-scaling-stroke;stroke-linecap:round}
 .lines line.mid{opacity:.75;stroke-width:3}
 .lines line.on{stroke:#f7d774;opacity:1;stroke-width:5;filter:drop-shadow(0 0 6px #f7d774)}
+.cabinet.party{animation:party .25s steps(2) 10}
+@keyframes party{50%{border-color:#fff3b0;box-shadow:0 0 40px rgba(247,215,116,.9),0 18px 40px rgba(0,0,0,.45)}}
+.reels{isolation:isolate}
+.sym.hit{animation:symhit .45s ease-in-out 4 alternate}
+@keyframes symhit{to{transform:scale(1.12)}}
 .sym.hit{background:radial-gradient(circle,rgba(247,215,116,.65),rgba(247,215,116,.15) 70%)}
 .linekey{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;font-size:13px;color:#f3d9dc;margin-top:8px;min-height:20px}
 .linekey b{color:#f7d774}
@@ -59,7 +64,7 @@
   <div class="roombar" id="tbBar"></div>
 
   <section class="stage">
-    <div class="cabinet">
+    <div class="cabinet" id="cab">
       <div class="marquee">LUCKY 7</div>
       <div class="reels" id="reels">
         <div class="reel"><div class="strip" id="s0"></div></div>
@@ -105,6 +110,7 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="assets/fx.js"></script>
 <script src="assets/casino.js"></script>
 <script src="assets/table.js"></script>
 <script>
@@ -173,6 +179,9 @@ function spin(){
   clearHits();
   say('回っています…');
   const grid=newGrid();
+  // リーチ：どれかのラインで左2つが 7・BAR・ベル でそろっている
+  const reachLine=LINES.some(([,,cells])=>{const a=grid[cells[0][0]][cells[0][1]],b=grid[cells[1][0]][cells[1][1]];return a===b&&['seven','bar','bell'].includes(a)});
+  let unreach=null;$('cab').classList.remove('party');
   const h=$('s0').firstElementChild?.offsetHeight||90;
   let done=0;
   for(let r=0;r<3;r++){
@@ -185,11 +194,11 @@ function spin(){
     st.style.transition='none';st.style.transform='translateY(0)';
     st.innerHTML=syms.map(cell).join('');
     st.offsetHeight;
-    const dist=(syms.length-3)*h,dur=reduce()?0:1.1+r*0.45;
+    const dist=(syms.length-3)*h,dur=reduce()?0:1.1+r*0.45+(r===2&&reachLine?1.9:0);
     st.style.transition=`transform ${dur}s cubic-bezier(.25,.1,.2,1.04)`;
     st.style.transform=`translateY(${-dist}px)`;
     showing[r]=fin;
-    setTimeout(()=>{if(++done===3)finish(grid)},dur*1000+60);
+    setTimeout(()=>{Fx.sound('stop');if(r===1&&reachLine)unreach=Fx.reach($('reels'));if(++done===3){unreach&&unreach();finish(grid)}},dur*1000+60);
   }
 }
 function finish(grid){
@@ -204,6 +213,8 @@ function finish(grid){
     }
     $('linekey').innerHTML=wins.map(w=>{const[s,n]=PAY[w.i];return `<span><b>${w.name}</b> ${NAMES[s]}${n<3?n+'つ':'×3'}（×${w.m}）</span>`}).join('');
     const net=back-stake;
+    const jackpot=wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3);
+    if(net>0){$('cab').classList.add('party');Fx.win({net,stake,jackpot,label:wins.length>1?`${wins.length}ライン同時！`:`${wins[0].name}で${NAMES[PAY[wins[0].i][0]]}`,from:$('reels')})}
     say(`${wins.length}ライン当たり！　${net>=0?'+':'−'}${fmt(Math.abs(net))}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,net>=0?'win':'');
   }else say(`ハズレ　−${fmt(stake)}`,'もう一度どうぞ','lose');
   Table.setMine({last:{s:grid.map(c=>c[1]),w:back,b:stake,n:wins.length,t:Date.now()}});

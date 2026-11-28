@@ -94,6 +94,7 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="assets/fx.js"></script>
 <script src="assets/casino.js"></script>
 <script src="assets/table.js"></script>
 <script>
@@ -179,6 +180,7 @@ function cpuBets(chips){
 Table.init({game:'roulette',title:'Roulette'});
 const api=Table.round({board,startBtn:$('spin'),readyBtn:$('ready'),startLabel:'回す',
   outcome:()=>ORDER[rnd(37)],net:netOf,cpuBets,play,status:(t,sub)=>say(t,sub),ui,
+  winLabel:(n,b)=>b['n'+n]?`${n} ストレート的中！`:`${n}（${{G:'緑',R:'赤',K:'黒'}[colorOf(n)]}）`,
   result(n,net,seats){
     const cname={G:'緑',R:'赤',K:'黒'}[colorOf(n)];
     if(net===null)say(`${n}（${cname}）`,'このゲームには参加していません');

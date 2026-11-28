@@ -99,6 +99,7 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="assets/fx.js"></script>
 <script src="assets/casino.js"></script>
 <script src="assets/table.js"></script>
 <script>
@@ -187,6 +188,7 @@ function cpuBets(chips){
 Table.init({game:'baccarat',title:'Baccarat'});
 const api=Table.round({board,startBtn:$('deal'),readyBtn:$('ready'),startLabel:'配る',
   outcome,net:netOf,cpuBets,play,status:(t,sub)=>say(t,sub),ui,
+  winLabel:o=>{const j=judge(o);return {P:'プレイヤーの勝ち',B:'バンカーの勝ち',T:'タイ！'}[j.res]+(j.ppair||j.bpair?' ＋ペア！':'')},
   result(o,net){
     if(!valid(o))return;
     const j=judge(o),head={P:'プレイヤーの勝ち',B:'バンカーの勝ち',T:'タイ（引き分け）'}[j.res];

@@ -93,6 +93,7 @@
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="assets/fx.js"></script>
 <script src="assets/casino.js"></script>
 <script src="assets/table.js"></script>
 <script>
@@ -161,6 +162,7 @@ function cpuBets(chips){
 Table.init({game:'sicbo',title:'Sic Bo'});
 const api=Table.round({board,startBtn:$('roll'),readyBtn:$('ready'),startLabel:'振る',
   outcome:()=>[r6(),r6(),r6()],net:netOf,cpuBets,play,status:(t,sub)=>say(t,sub),ui,
+  winLabel:d=>d[0]===d[1]&&d[1]===d[2]?`ゾロ目 ${d[0]}・${d[1]}・${d[2]}！`:`${d.join('・')}　合計${d[0]+d[1]+d[2]}`,
   result(d,net){
     const s=d[0]+d[1]+d[2],trip=d[0]===d[1]&&d[1]===d[2],kind=trip?'ゾロ目！':s<=10?'小':'大';
     if(net===null)say(`${d.join('・')}　合計${s}（${kind}）`,'このゲームには参加していません');

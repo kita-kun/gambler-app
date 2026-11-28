@@ -233,6 +233,7 @@ const Table=(()=>{
         if(my){net=o.net(my.bets,s.outcome);Casino.add(net);o.board.commit();o.board.clear()}
         if(mine.ready)setMine({ready:''});
         o.result(s.outcome,my?net:null,s.seats);resultAt=Date.now();
+        if(my&&net>0&&typeof Fx!=='undefined')Fx.win({net,stake:sum(my.bets),label:o.winLabel?o.winLabel(s.outcome,my.bets):''});
         busy=false;o.board.lock(false);
         if(isHost())setTimeout(nextBet,mode==='multi'?3500:200);
       }
