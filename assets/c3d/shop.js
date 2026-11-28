@@ -27,19 +27,20 @@
   (function spin(){samples.forEach((m,i)=>m.rotation.y+=.008+(i%2)*.004);requestAnimationFrame(spin)})();
 
   let busy=false;
+  const cost=it=>Math.round(it.price/Coins.RATE);
   function render(el){
     const inv=Avatar.inv;
     el.innerHTML=`<div class="shopgrid">${Avatar.ITEMS.map(it=>{const own=inv.owned.includes(it.id),on=inv.equip[it.slot]===it.id;
-      return `<div class="item${on?' on':''}"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small><span class="pr">${fmt(it.price)}</span>${own?`<button class="btn mini${on?' main':''}" data-eq="${it.id}">${on?'身につけている（外す）':'身につける'}</button>`:`<button class="btn mini main" data-buy="${it.id}">チップで買う</button>`}</div>`}).join('')}</div>
-      <p class="note" style="text-align:center;margin:6px 0 0">買った物はアバターが身につけます。3人称視点（Vキー／上の「視点」）で見られます。帽子は1つ、ほかは場所ごとに1つずつ</p>`;
-    el.querySelectorAll('[data-buy]').forEach(b=>{const it=Avatar.ITEMS.find(x=>x.id===b.dataset.buy);b.disabled=busy||Casino.chips()<it.price;b.onclick=()=>buy(it,el)});
+      return `<div class="item${on?' on':''}"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small><span class="pr">景品コイン ${fmt(cost(it))}枚</span>${own?`<button class="btn mini${on?' main':''}" data-eq="${it.id}">${on?'身につけている（外す）':'身につける'}</button>`:`<button class="btn mini main" data-buy="${it.id}">コインで買う</button>`}</div>`}).join('')}</div>
+      <p class="note" style="text-align:center;margin:6px 0 0">景品コインは左奥の換金所でチップから替えられます（100チップ＝1枚）。買った物はアバターが身につけます。3人称視点（Vキー／上の「視点」）で見られます。帽子は1つ、ほかは場所ごとに1つずつ</p>`;
+    el.querySelectorAll('[data-buy]').forEach(b=>{const it=Avatar.ITEMS.find(x=>x.id===b.dataset.buy);b.disabled=busy||Coins.get()<cost(it);b.onclick=()=>buy(it,el)});
     el.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>{Avatar.equip(b.dataset.eq);render(el)});
   }
   function buy(it,el){
-    if(busy)return;if(Casino.chips()<it.price){say('チップが足りません',`${it.name}は ${fmt(it.price)} です`,'lose');return}
-    busy=true;Casino.add(-it.price);Avatar.buy(it.id);Rec.shop(it.price,it.name);
+    if(busy)return;if(Coins.get()<cost(it)){say('景品コインが足りません',`${it.name}は コイン${fmt(cost(it))}枚です。左奥の換金所でチップをコインに替えられます`,'lose');return}
+    busy=true;Coins.spend(cost(it));Avatar.buy(it.id);Rec.shop(cost(it),it.name);
     Fx.sound('coin');if(it.price>=10000){Fx.burst(60,{confetti:true});Fx.sound('big')}
-    say(`${it.name}を買いました`,`−${fmt(it.price)} ・ さっそく身につけました`,'win');
+    say(`${it.name}を買いました`,`景品コイン −${fmt(cost(it))}枚 ・ さっそく身につけました`,'win');
     clerk.armR.rotation.x=-1.4;setTimeout(()=>clerk.armR.rotation.x=-.35,900);
     busy=false;render(el);
   }
@@ -47,8 +48,8 @@
     approach:new THREE.Vector3(X,0,Z-1.45),
     seat:{pos:new THREE.Vector3(X,1.62,Z-1.0),look:new THREE.Vector3(X,1.5,shelfZ)},shift:.12,
     busy:()=>busy,
-    enter(el){render(el);say('いらっしゃいませ','チップで小物を買って、アバターに身につけられます')},
+    enter(el){render(el);say('いらっしゃいませ',`景品コインで小物を買えます（持っているコイン：${fmt(Coins.get())}枚）`)},
     leave(){}
   });
-  Casino.onChips(()=>{const el=q('gameUI');if(C3D.current&&C3D.current.id==='shop'&&el)el.querySelectorAll('[data-buy]').forEach(b=>{const it=Avatar.ITEMS.find(x=>x.id===b.dataset.buy);b.disabled=busy||Casino.chips()<it.price})});
+  Coins.onChange(()=>{const el=q('gameUI');if(C3D.current&&C3D.current.id==='shop'&&el)el.querySelectorAll('[data-buy]').forEach(b=>{const it=Avatar.ITEMS.find(x=>x.id===b.dataset.buy);b.disabled=busy||Coins.get()<cost(it)})});
 })();

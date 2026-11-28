@@ -26,6 +26,8 @@ body{touch-action:none;-webkit-user-select:none;user-select:none}
 #hint b{display:block;font-size:16px}#hint span{display:block;color:var(--muted);font-size:14px;margin-top:4px}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:3;pointer-events:none}
 body.seated #cross,body.third #cross{display:none}
+.exch .rate{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;align-items:baseline;margin:0 0 8px}.exch .rate b{color:var(--brass);font-size:17px}
+.exch .bb.on{background:var(--brass);color:#1c1405}
 .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:8px}
 .shopgrid .item{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:rgba(0,0,0,.25)}
 .shopgrid .item.on{border-color:var(--brass);background:rgba(217,178,95,.12)}
@@ -103,7 +105,7 @@ body.seated #cross,body.third #cross{display:none}
     <h3>視点と名前</h3>
     <ul><li>上の「視点」ボタンか V キーで、1人称と3人称（自分のアバターを後ろから見る）を切り替えられます</li><li>「名前」ボタンで名前を設定すると、アバターの頭の上に表示されます</li></ul>
     <h3>売店</h3>
-    <ul><li>右手前の角の売店で、チップを使って小物（キャップ・サングラス・ネックレス・シルクハット・腕時計・スーツ・王冠・トロフィー）を買えます</li><li>買った物はアバターが身につけ、3人称視点で見られます。売店でいつでも付け外しできます</li></ul>
+    <ul><li>左奥の<b>換金所</b>で、チップを<b>景品コイン</b>に替えられます（100チップ＝1枚、チップには戻せません）</li><li>右手前の角の売店で、景品コインを使って小物（キャップ3枚〜金のトロフィー300枚）を買えます</li><li>買った物はアバターが身につけ、3人称視点で見られます。売店でいつでも付け外しできます</li></ul>
     <h3>BGM</h3>
     <p>画面に触れるとラウンジジャズが流れます。上の「BGM」ボタンでオン・オフできます。</p>
     <p class="note">みんなで対戦や観戦は、今は2D版のページで遊べます。</p>
@@ -124,6 +126,7 @@ body.seated #cross,body.third #cross{display:none}
 <script src="assets/c3d/cards.js"></script>
 <script src="assets/c3d/slot.js"></script>
 <script src="assets/c3d/bar.js"></script>
+<script src="assets/c3d/cashier.js"></script>
 <script src="assets/c3d/shop.js"></script>
 <script src="assets/c3d/bgm.js"></script>
 <script>{Casino.initPage()}</script>
