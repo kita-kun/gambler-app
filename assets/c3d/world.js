@@ -107,8 +107,10 @@ const C3D=(()=>{
   const player={pos:new THREE.Vector3(0,1.6,11),yaw:0,pitch:-.05};
   let mode='walk',current=null,keys={},tweenCam=null,locked=false,tipsy=0;
   const look=new THREE.Vector3();
-  function applyCam(){
+  let camHook=null;
+  function applyCam(dt){
     if(mode!=='walk'||tweenCam)return;
+    if(camHook&&camHook(dt))return;
     camera.position.copy(player.pos);
     const tt=performance.now()/1000,sw=reduce()?0:tipsy;
     const yaw=player.yaw+Math.sin(tt*.9)*.05*sw,pitch=player.pitch+Math.sin(tt*1.3)*.03*sw;
@@ -219,7 +221,7 @@ const C3D=(()=>{
   let last=performance.now();
   function loop(now){
     const dt=Math.min(.05,(now-last)/1000);last=now;
-    move(dt);applyCam();stepCam(dt);checkNear();
+    move(dt);applyCam(dt);stepCam(dt);checkNear();
     for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt*1000;const k=Math.min(1,tw.t/tw.ms);tw.fn(k);if(k>=1){tweens.splice(i,1);tw.res()}}
     for(const st of stations)st.update&&st.update(dt,now);
     chand.forEach((c,i)=>c.rotation.y+=dt*.05*(i%2?1:-1));
@@ -232,6 +234,6 @@ const C3D=(()=>{
   $('hint').innerHTML=isTouch?'<b>左下をドラッグで歩く ・ 右側をドラッグで見回す</b><span>台に近づくと「座る」が出ます</span>':'<b>画面をクリックすると見回せます（WASDで移動・Shiftで走る）</b><span>台に近づいて Eキー で座る ・ Escキー で立つ</span>';
 
   return{THREE,scene,camera,renderer,canvasTex,mat,addStation,addObstacle,stations,ROOM,dealer,sign,tween,wait,say,isTouch,reduce,stand,player,
-    get tipsy(){return tipsy},set tipsy(v){tipsy=Math.max(0,Math.min(1,v))},
+    get tipsy(){return tipsy},set camHook(f){camHook=f},set tipsy(v){tipsy=Math.max(0,Math.min(1,v))},
     get mode(){return mode},get current(){return current}};
 })();

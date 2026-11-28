@@ -25,7 +25,14 @@ body{touch-action:none;-webkit-user-select:none;user-select:none}
 #hint{position:fixed;left:50%;top:38%;translate:-50% -50%;text-align:center;background:rgba(10,4,5,.72);border:1.5px solid var(--line);border-radius:16px;padding:14px 20px;z-index:4;pointer-events:none;max-width:min(92vw,520px)}
 #hint b{display:block;font-size:16px}#hint span{display:block;color:var(--muted);font-size:14px;margin-top:4px}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:3;pointer-events:none}
-body.seated #cross{display:none}
+body.seated #cross,body.third #cross{display:none}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:8px}
+.shopgrid .item{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:rgba(0,0,0,.25)}
+.shopgrid .item.on{border-color:var(--brass);background:rgba(217,178,95,.12)}
+.shopgrid .item b{font-size:16px}.shopgrid .item small{color:var(--muted);font-size:12px}
+.shopgrid .pr{font:700 18px Georgia,serif;color:var(--brass)}
+.shopgrid .btn{width:100%}
+.hud .brand{flex-wrap:wrap}
 #prompt{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));translate:-50% 0;z-index:6;background:var(--brass);color:#1c1405;border:0;border-radius:16px;padding:12px 24px;font:700 16px "Zen Kaku Gothic New",sans-serif;display:flex;flex-direction:column;align-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:pbob 1.2s ease-in-out infinite alternate;min-height:56px}
 #prompt b{font-size:19px}#prompt span{font-size:13px;font-weight:500}
 @keyframes pbob{to{transform:translateY(-4px)}}
@@ -58,7 +65,7 @@ body.seated #cross{display:none}
 .numgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
 .numgrid .spot{min-height:34px;font-size:13px;padding:0;border-radius:6px;color:#fff}
 .numgrid .R{background:#a52d25}.numgrid .K{background:#1b1b1f}
-@media(max-width:600px){.numgrid{grid-template-columns:repeat(9,minmax(0,1fr))}.hud h1{font-size:20px}#panel{max-height:52vh}}
+@media(max-width:600px){.numgrid{grid-template-columns:repeat(9,minmax(0,1fr))}.hud h1{font-size:18px}#panel{max-height:52vh}.hud{padding:8px 10px;gap:6px}.hud .brand{gap:5px}.hud .btn.mini,.hud .fx-mute{min-height:34px;padding:0 8px;font-size:12px}.hud .back{font-size:12px;min-height:34px}}
 </style>
 </head>
 <body>
@@ -90,9 +97,13 @@ body.seated #cross{display:none}
     <h3>遊ぶ</h3>
     <ul><li>台に近づくと「座る」が出ます。押すか E キーで座ると、目の前でゲームが始まります</li><li>立つときは「立つ」ボタンか Esc キー</li><li>ルーレット・シックボー・バカラ・ブラックジャック・スロット（5台）があります。ルールと配当は2D版と同じです</li><li>チップはほかのゲームと共通です</li><li>フロア中央の奥にある<b>記録ボード</b>に、遊んだ結果（ゲーム別の成績、最近の結果、ルーレットの出目、バカラの罫線など）が表示されます。近づいて「座る」で詳しく見られます</li></ul>
     <h3>フロアの案内</h3>
-    <ul><li>中央：噴水と記録ボード</li><li>左手前・左奥：ルーレット・シックボー、右手前・右奥：バカラ・ブラックジャック</li><li>奥の壁：スロット5台 ・ 右の壁：バー ・ 左の壁：ラウンジと換金所</li></ul>
+    <ul><li>中央：噴水と記録ボード</li><li>左手前・左奥：ルーレット・シックボー、右手前・右奥：バカラ・ブラックジャック</li><li>奥の壁：スロット5台 ・ 右の壁：バー ・ 右手前：売店 ・ 左の壁：ラウンジと換金所</li></ul>
     <h3>バー</h3>
     <ul><li>カウンターに近づいて「座る」と、チップでお酒を買えます（ビール50〜シャンパン500）</li><li>バーテンダーが用意して、目の前のグラスに注いでくれます。飲むと少しの間ほろ酔いになり、歩くと視界がゆれます</li></ul>
+    <h3>視点と名前</h3>
+    <ul><li>上の「視点」ボタンか V キーで、1人称と3人称（自分のアバターを後ろから見る）を切り替えられます</li><li>「名前」ボタンで名前を設定すると、アバターの頭の上に表示されます</li></ul>
+    <h3>売店</h3>
+    <ul><li>右手前の角の売店で、チップを使って小物（キャップ・サングラス・ネックレス・シルクハット・腕時計・スーツ・王冠・トロフィー）を買えます</li><li>買った物はアバターが身につけ、3人称視点で見られます。売店でいつでも付け外しできます</li></ul>
     <h3>BGM</h3>
     <p>画面に触れるとラウンジジャズが流れます。上の「BGM」ボタンでオン・オフできます。</p>
     <p class="note">みんなで対戦や観戦は、今は2D版のページで遊べます。</p>
@@ -106,12 +117,14 @@ body.seated #cross{display:none}
 <script src="assets/c3d/world.js"></script>
 <script src="assets/c3d/kit.js"></script>
 <script src="assets/c3d/records.js"></script>
+<script src="assets/c3d/avatar.js"></script>
 <script src="assets/c3d/decor.js"></script>
 <script src="assets/c3d/roulette.js"></script>
 <script src="assets/c3d/sicbo.js"></script>
 <script src="assets/c3d/cards.js"></script>
 <script src="assets/c3d/slot.js"></script>
 <script src="assets/c3d/bar.js"></script>
+<script src="assets/c3d/shop.js"></script>
 <script src="assets/c3d/bgm.js"></script>
 <script>{Casino.initPage()}</script>
 </body>
