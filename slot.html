@@ -149,7 +149,7 @@ body.spectating .cabinet{display:none}
     <button class="x" id="rulesClose" aria-label="閉じる">×</button>
     <h2 id="rt">スロットのルール</h2>
     <h3>遊び方</h3>
-    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li><b>設定</b>：台には設定1〜6がランダムで付きます（入室時と対戦開始時に決め直し）。数字が大きいほど当たりやすく、払い戻し率は設定1で約92%、設定6で約116%です。<b>自分の台の設定は自分には見えません</b>。ほかの参加者や観戦している人の画面にだけ「設定○」が表示されます</li><li><b>確定演出</b>：回した瞬間に虹色に光って「確定！」が出たら、その回は必ず勝ち（チップが増える）です。777のときは必ず「プレミア確定」が出ます</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
+    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li><b>設定</b>：台には設定1〜6がランダムで付きます（入室時と対戦開始時に決め直し）。数字が大きいほど当たりやすく、払い戻し率は設定1で約92%、設定6で約116%です。<b>自分の台の設定は自分には見えません</b>。ほかの参加者や観戦している人の画面にだけ「設定○」が表示されます</li><li><b>確定演出</b>：回した瞬間に虹色に光って「確定！」が出たら、その回は<b>ベル3つかBAR3つが必ずそろいます</b>。ベル・BARがそろうときは毎回出て、それ以外では出ません</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
     <h3>当たり</h3>
     <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷5）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの左から1つ・2つ並ぶだけでも当たり</li><li>例：500賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
@@ -237,9 +237,10 @@ function spin(){
   clearHits();
   say('回っています…');
   const grid=newGrid(mySt);
-  // 確定演出：勝ちが決まっているときだけ出す（777は必ずプレミア）
-  const pre=evalGrid(grid,stake),preNet=pre.back-stake,jp=pre.wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3);
-  const kak=preNet>0&&(jp||Math.random()<(preNet>=stake*4?.6:.2))?(jp?2:1):0;
+  // 確定演出：ベル3つ・BAR3つがそろうときだけ（必ず出る）
+  const KAKU=['bell','bar'];
+  const pre=evalGrid(grid,stake);
+  const kak=pre.wins.some(w=>KAKU.includes(PAY[w.i][0])&&PAY[w.i][1]===3)?1:0;
   let stopRainbow=null;
   // リーチ：どれかのラインで左2つが 7・BAR・ベル でそろっている
   const reachLine=LINES.some(([,,cells])=>{const a=grid[cells[0][0]][cells[0][1]],b=grid[cells[1][0]][cells[1][1]];return a===b&&['seven','bar','bell'].includes(a)});
@@ -417,7 +418,7 @@ setInterval(()=>{
     const v=s.cpus[c.pid],b=Math.min(v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
     if(!okSt(v.st))v.st=rollSt();
     const g=newGrid(v.st),{wins,back}=evalGrid(g,b);
-    const cj=wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3),ck=back>b&&(cj||Math.random()<(back-b>=b*4?.6:.2))?(cj?2:1):0;
+    const ck=wins.some(w=>['bell','bar'].includes(PAY[w.i][0])&&PAY[w.i][1]===3)?1:0;
     v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,k:ck,t:Date.now()};ch=true;
     if(rec){rec.spins++;rec.net+=back-b}}
   if(ch)Table.publish({...s});
