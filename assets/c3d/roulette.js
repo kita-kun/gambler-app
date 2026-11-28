@@ -81,6 +81,7 @@
     await spinTo(n);
     let net=0;const bets=board.bets;for(const[id,v]of Object.entries(bets)){const m=wins(id,n);net+=m>0?v*m:-v}
     Casino.add(net);
+    Rec.add('roulette',{net,stake:board.total(),label:`${n}（${({G:'緑',R:'赤',K:'黒'})[colorOf(n)]}）`});Rec.rou(n);
     document.querySelector(`#gameUI [data-bet="n${n}"]`)?.classList.add('hit');
     const name={G:'緑',R:'赤',K:'黒'}[colorOf(n)];
     say(`${n}（${name}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,net>0?'当たり！':'当たりはありませんでした',net>0?'win':net<0?'lose':'');

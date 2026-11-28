@@ -60,6 +60,7 @@
     await roll(d);
     let net=0;const bets=board.bets;for(const[id,v]of Object.entries(bets)){const m=mult(id,d);net+=m>0?v*m:-v}
     Casino.add(net);
+    Rec.add('sicbo',{net,stake:board.total(),label:`${d.join('・')} 合計${d[0]+d[1]+d[2]}`});Rec.dice(d);
     document.querySelectorAll('#gameUI [data-bet]').forEach(el=>{if(mult(el.dataset.bet,d)>0)el.classList.add('hit')});
     const s=d[0]+d[1]+d[2],trip=d[0]===d[1]&&d[1]===d[2];
     say(`${d.join('・')}　合計${s}（${trip?'ゾロ目':s<=10?'小':'大'}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,net>0?'当たり！':'当たりはありませんでした',net>0?'win':net<0?'lose':'');

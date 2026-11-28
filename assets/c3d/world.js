@@ -55,8 +55,9 @@ const C3D=(()=>{
   scene.add(new THREE.HemisphereLight(0xffe3c0,0x2a0a10,.55));
   scene.add(new THREE.AmbientLight(0xffffff,.12));
   const chand=[];
-  [[-8,-6],[8,-6],[-8,6],[8,6],[0,-11],[0,2]].forEach(([x,z])=>{
-    const l=new THREE.PointLight(0xffd8a0,1.15,16,1.6);l.position.set(x,ROOM.h-1.3,z);scene.add(l);
+  [[-8,-6,1],[8,-6,1],[-8,6,1],[8,6,1],[0,-11,0],[0,2,0]].forEach(([x,z,spot])=>{
+    if(spot){const l=new THREE.SpotLight(0xffe2b0,2.4,16,.62,.55,1.2);l.position.set(x,ROOM.h-1.4,z);l.target.position.set(x,0,z);scene.add(l,l.target)}
+    else{const l=new THREE.PointLight(0xffd8a0,1.15,18,1.5);l.position.set(x,ROOM.h-1.3,z);scene.add(l)}
     const g=new THREE.Group();g.position.set(x,ROOM.h-1.2,z);
     const bulb=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),new THREE.MeshBasicMaterial({color:0xfff0c8}));g.add(bulb);
     const ring=new THREE.Mesh(new THREE.TorusGeometry(.7,.04,8,32),trimMat);ring.rotation.x=Math.PI/2;g.add(ring);
@@ -72,8 +73,9 @@ const C3D=(()=>{
   }
   sign('GAMBLER',0,4.6,-ROOM.z+.06,0,'#f7d774',7);
 
-  /* ---- 台（ステーション） ---- */
-  const stations=[];
+  /* ---- 台（ステーション）と障害物 ---- */
+  const stations=[],obstacles=[];
+  function addObstacle(o){obstacles.push(o);return o}// {x,z,r} 円 か {x,z,w,d} 箱
   function addStation(st){
     // st: {id,name,group,center:Vector3,radius,approach:Vector3,seat:{pos,look},enter(),leave(),update(dt)}
     stations.push(st);if(st.group)scene.add(st.group);
@@ -139,6 +141,10 @@ const C3D=(()=>{
     const nx=player.pos.x+(fx*f+(-fz)*s)*sp, nz=player.pos.z+(fz*f+fx*s)*sp;
     const p=new THREE.Vector2(Math.max(-ROOM.x+.6,Math.min(ROOM.x-.6,nx)),Math.max(-ROOM.z+.6,Math.min(ROOM.z-.6,nz)));
     for(const st of stations){const c=new THREE.Vector2(st.center.x,st.center.z);const d=p.distanceTo(c);if(d<st.radius){p.sub(c).setLength(st.radius).add(c)}}
+    for(const o of obstacles){
+      if(o.r){const c=new THREE.Vector2(o.x,o.z),rr=o.r+.3;if(p.distanceTo(c)<rr)p.sub(c).setLength(rr).add(c)}
+      else{const hw=o.w/2+.3,hd=o.d/2+.3,dx=p.x-o.x,dy=p.y-o.z;if(Math.abs(dx)<hw&&Math.abs(dy)<hd){const ox=hw-Math.abs(dx),oy=hd-Math.abs(dy);if(ox<oy)p.x=o.x+Math.sign(dx||1)*hw;else p.y=o.z+Math.sign(dy||1)*hd}}
+    }
     player.pos.x=p.x;player.pos.z=p.y;
   }
   /* 近くの台 */
@@ -168,7 +174,7 @@ const C3D=(()=>{
     if(mode!=='walk')return;
     if(document.pointerLockElement)document.exitPointerLock();
     mode='sitting';current=st;$('prompt').classList.add('hidden');$('hint').classList.add('hidden');
-    await camTween(st.seat.pos,st.seat.look,900,innerWidth<innerHeight?.24:.2);
+    await camTween(st.seat.pos,st.seat.look,900,st.shift??(innerWidth<innerHeight?.24:.2));
     mode='seated';seatLook.copy(st.seat.look);
     $('panel').classList.remove('hidden');$('ptitle').textContent=st.name;$('gameUI').innerHTML='';say('','');
     st.enter&&st.enter($('gameUI'));
@@ -212,6 +218,6 @@ const C3D=(()=>{
   requestAnimationFrame(loop);
   $('hint').innerHTML=isTouch?'<b>左下をドラッグで歩く ・ 右側をドラッグで見回す</b><span>台に近づくと「座る」が出ます</span>':'<b>画面をクリックすると見回せます（WASDで移動・Shiftで走る）</b><span>台に近づいて Eキー で座る ・ Escキー で立つ</span>';
 
-  return{THREE,scene,camera,renderer,canvasTex,mat,addStation,dealer,sign,tween,wait,say,isTouch,reduce,stand,player,
+  return{THREE,scene,camera,renderer,canvasTex,mat,addStation,addObstacle,stations,ROOM,dealer,sign,tween,wait,say,isTouch,reduce,stand,player,
     get mode(){return mode},get current(){return current}};
 })();

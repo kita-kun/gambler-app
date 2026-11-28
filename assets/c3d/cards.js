@@ -54,6 +54,7 @@
         if(k==='p')net+=res==='P'?v:res==='T'?0:-v;else if(k==='b')net+=res==='B'?Math.floor(v*.95):res==='T'?0:-v;
         else if(k==='t')net+=res==='T'?v*8:-v;else if(k==='pp')net+=pp?v*11:-v;else if(k==='bp')net+=bp?v*11:-v;}
       Casino.add(net);
+      Rec.add('baccarat',{net,stake:board.total(),label:{P:'プレイヤー',B:'バンカー',T:'タイ'}[res]+` ${p}対${b}`});Rec.bac(res);
       q('gameUI').querySelector(`[data-bet="${{P:'p',B:'b',T:'t'}[res]}"]`)?.classList.add('hit');
       const head={P:'プレイヤーの勝ち',B:'バンカーの勝ち',T:'タイ'}[res];
       say(`${head}　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,`プレイヤー ${p} ・ バンカー ${b}${pp?' ・ Pペア':''}${bp?' ・ Bペア':''}`,net>0?'win':net<0?'lose':'');
@@ -115,6 +116,7 @@
       const p=value(PH).t,d=value(DH).t;
       const head={bj:'ブラックジャック！',win:d>21?'勝ち（ディーラーがバースト）':'勝ち',push:'引き分け',lose:bj(DH)?'負け（ディーラーBJ）':'負け',bust:'バースト'}[r];
       say(`${head}　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,`あなた ${p} ・ ディーラー ${d}`,net>0?'win':net<0?'lose':'');
+      Rec.add('blackjack',{net,stake:bet,label:`${head} ${p}対${d}`});
       if(net>0)Fx.win({net,stake:bet,label:head});
       board.clear();board.lock(false);show();
     }

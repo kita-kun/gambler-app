@@ -111,6 +111,7 @@
     }
     stopRb&&stopRb();M.rainbow=0;
     const{wins,back}=evalGrid(grid,stake);
+    Rec.add('slot',{net:back-stake,stake,label:wins.length?`${M.X/2+3}番台 ${wins.length}ライン`:`${M.X/2+3}番台 ハズレ`});if(jp||kak===3)Rec.jp();
     if(--M.left<=0){M.st=1+Math.floor(rnd()*6);M.left=10+Math.floor(rnd()*31)}
     if(wins.length){
       if(back>0)Casino.add(back);
@@ -141,6 +142,7 @@
       },
       leave(){cur=null},
       update(dt,now){
+        const far=C3D.camera.position.distanceTo(new THREE.Vector3(M.X,1.25,M.Z))>11;if(M.reels[0].reel.visible===far)M.reels.forEach(r=>r.reel.visible=!far);
         if(M.rainbow){M.glowMat.color.setHSL((now/600)%1,1,.6)}
         else if(M.party>0){M.party-=dt;M.glowMat.color.set(Math.floor(now/120)%2?0xfff3b0:0xffd75a)}
         else M.glowMat.color.setHSL(.12,1,.45+.1*Math.sin(now/500+mi));

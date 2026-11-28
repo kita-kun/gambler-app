@@ -42,6 +42,12 @@ body.seated #cross{display:none}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(217,178,95,.8)}
 .overlay{z-index:30}
 #chips{padding:2px 0}
+.rec p{margin:0 0 6px;font-size:15px}
+.rec table{width:100%;border-collapse:collapse;font-size:14px}
+.rec th,.rec td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+.rec th{color:var(--muted);font-weight:500}
+.rec td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+.rec h3{margin:10px 0 4px;font-size:15px;color:var(--brass)}
 .numgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
 .numgrid .spot{min-height:34px;font-size:13px;padding:0;border-radius:6px;color:#fff}
 .numgrid .R{background:#a52d25}.numgrid .K{background:#1b1b1f}
@@ -75,7 +81,9 @@ body.seated #cross{display:none}
     <h3>歩く</h3>
     <ul><li>PC：画面をクリックするとマウスで見回せます。W・A・S・D（矢印キー）で移動、Shiftで走る</li><li>スマホ：画面の左下をドラッグで歩く、右側をドラッグで見回す</li></ul>
     <h3>遊ぶ</h3>
-    <ul><li>台に近づくと「座る」が出ます。押すか E キーで座ると、目の前でゲームが始まります</li><li>立つときは「立つ」ボタンか Esc キー</li><li>ルーレット・シックボー・バカラ・ブラックジャック・スロット（5台）があります。ルールと配当は2D版と同じです</li><li>チップはほかのゲームと共通です</li></ul>
+    <ul><li>台に近づくと「座る」が出ます。押すか E キーで座ると、目の前でゲームが始まります</li><li>立つときは「立つ」ボタンか Esc キー</li><li>ルーレット・シックボー・バカラ・ブラックジャック・スロット（5台）があります。ルールと配当は2D版と同じです</li><li>チップはほかのゲームと共通です</li><li>フロア中央の奥にある<b>記録ボード</b>に、遊んだ結果（ゲーム別の成績、最近の結果、ルーレットの出目、バカラの罫線など）が表示されます。近づいて「座る」で詳しく見られます</li></ul>
+    <h3>フロアの案内</h3>
+    <ul><li>中央：噴水と記録ボード</li><li>左手前・左奥：ルーレット・シックボー、右手前・右奥：バカラ・ブラックジャック</li><li>奥の壁：スロット5台 ・ 右の壁：バー ・ 左の壁：ラウンジと換金所</li></ul>
     <p class="note">みんなで対戦や観戦は、今は2D版のページで遊べます。</p>
   </div>
 </div>
@@ -86,6 +94,8 @@ body.seated #cross{display:none}
 <script>{if(typeof THREE==='undefined'){document.body.innerHTML='<p style="color:#fff;padding:24px;font:16px sans-serif">3D表示を読み込めませんでした。通信環境を確認して再読み込みしてください。<br><a href="./" style="color:#d9b25f">ゲーム一覧に戻る</a></p>'}}</script>
 <script src="assets/c3d/world.js"></script>
 <script src="assets/c3d/kit.js"></script>
+<script src="assets/c3d/records.js"></script>
+<script src="assets/c3d/decor.js"></script>
 <script src="assets/c3d/roulette.js"></script>
 <script src="assets/c3d/sicbo.js"></script>
 <script src="assets/c3d/cards.js"></script>
