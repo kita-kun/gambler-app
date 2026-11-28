@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="assets/casino.css">
 <style>
 /* VOICE: 昔ながらのクラシックなスロット台。にぎやかすぎない。
-   IDEA: えんじ色の筐体に3つのリール窓、横3・縦3・斜め2の8ライン。
+   IDEA: えんじ色の筐体に3つのリール窓、横3・斜め2の5ライン。
    PICTURE: 大きな筐体そのもの。横に配当表。
    COLOUR and TYPE: えんじと真鍮の筐体、象牙のリール。Playfair Display。
    LAYOUT: PCでは筐体と配当表を横並び、スマホでは縦に。 */
@@ -66,7 +66,6 @@
         <div class="reel"><div class="strip" id="s1"></div></div>
         <div class="reel"><div class="strip" id="s2"></div></div>
         <svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
-          <line data-l="v0" x1="50" y1="8" x2="50" y2="292"/><line data-l="v1" x1="150" y1="8" x2="150" y2="292"/><line data-l="v2" x1="250" y1="8" x2="250" y2="292"/>
           <line data-l="d1" x1="12" y1="12" x2="288" y2="288"/><line data-l="d2" x1="12" y1="288" x2="288" y2="12"/>
           <line data-l="top" x1="4" y1="50" x2="296" y2="50"/><line data-l="bot" x1="4" y1="250" x2="296" y2="250"/>
           <line data-l="mid" class="mid" x1="4" y1="150" x2="296" y2="150"/>
@@ -79,11 +78,11 @@
     <aside class="pay">
       <h2>配当表</h2>
       <table id="paytable"></table>
-      <p>横3本・縦3本・斜め2本の8ラインで判定します。賭け金は8ラインに均等に分かれ、そろったラインごとに「賭け金÷8 × 倍率」が戻ります。チェリーは左（縦は上）から数えます。</p>
+      <p>横3本・斜め2本の5ラインで判定します。賭け金は5ラインに均等に分かれ、そろったラインごとに「賭け金÷5 × 倍率」が戻ります。チェリーは左から数えます。</p>
     </aside>
   </section>
 
-  <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>横・縦・斜めの8ラインのどこかに3つそろえば当たり</small></p></div>
+  <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>横3本・斜め2本の5ラインのどこかに3つそろえば当たり</small></p></div>
   <section class="others" id="othersBox"><h2>テーブルのみんな</h2><div class="seatlist" id="tbSeats"></div></section>
 
   <div class="dock">
@@ -96,9 +95,9 @@
     <button class="x" id="rulesClose" aria-label="閉じる">×</button>
     <h2 id="rt">スロットのルール</h2>
     <h3>遊び方</h3>
-    <ul><li>1回の賭け金を選ぶ（80〜800のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li>当たりのラインは8本：横3本（上・中央・下）、縦3本（各リールの縦の並び）、斜め2本（✕の形）</li><li>賭け金は8ラインに均等に分かれます</li></ul>
+    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
     <h3>当たり</h3>
-    <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷8）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの最初（横・斜めは左、縦は上）から1つ・2つ並ぶだけでも当たり</li><li>例：800賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
+    <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷5）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの左から1つ・2つ並ぶだけでも当たり</li><li>例：500賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
     <h3>みんなで遊ぶ・CPU</h3>
     <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li></ul>
@@ -124,8 +123,8 @@ const SYMS=[['seven',1],['bar',2],['bell',3],['melon',4],['cherry',4],['star',6]
 const WEIGHT_TOTAL=SYMS.reduce((a,s)=>a+s[1],0);
 const PAY=[['seven',3,150],['bar',3,60],['bell',3,25],['melon',3,12],['cherry',3,10],['star',3,6],['cherry',2,4],['cherry',1,2]];
 const NAMES={seven:'セブン',bar:'BAR',bell:'ベル',melon:'スイカ',cherry:'チェリー',star:'スター'};
-const BETS=[80,160,400,800];
-let bet=Math.floor(+Casino.ls.get('slot-bet')||80),busy=false,stake=0;if(!(bet>=1))bet=80;
+const BETS=[50,100,250,500];
+let bet=Math.floor(+Casino.ls.get('slot-bet')||50),busy=false,stake=0;if(!(bet>=1))bet=50;
 let showing=[['star','seven','bell'],['cherry','seven','melon'],['bell','seven','star']];
 
 function rand(){const a=new Uint32Array(1);if(crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*2**32;return a[0]/2**32}
@@ -138,8 +137,8 @@ function evaluate(line){
   return null;
 }
 $('paytable').innerHTML=PAY.map(([s,n,m],i)=>`<tr data-i="${i}"><td><div class="icons">${Array.from({length:3},(_,k)=>k<n?SVG[s]:'<span class="any">—</span>').join('')}</div></td><td>${NAMES[s]}${n<3?` 最初から${n}つ`:' 3つ'}</td><td>×${m}</td></tr>`).join('');
-/* 8ライン：[名前, セルの並び[[リール,段],...]] 段は 0=上 1=中 2=下 */
-const LINES=[['top','上の横',[[0,0],[1,0],[2,0]]],['mid','中央',[[0,1],[1,1],[2,1]]],['bot','下の横',[[0,2],[1,2],[2,2]]],['d1','斜め↘',[[0,0],[1,1],[2,2]]],['d2','斜め↗',[[0,2],[1,1],[2,0]]],['v0','左の縦',[[0,0],[0,1],[0,2]]],['v1','中の縦',[[1,0],[1,1],[1,2]]],['v2','右の縦',[[2,0],[2,1],[2,2]]]];
+/* 5ライン：[名前, セルの並び[[リール,段],...]] 段は 0=上 1=中 2=下 */
+const LINES=[['top','上の横',[[0,0],[1,0],[2,0]]],['mid','中央',[[0,1],[1,1],[2,1]]],['bot','下の横',[[0,2],[1,2],[2,2]]],['d1','斜め↘',[[0,0],[1,1],[2,2]]],['d2','斜め↗',[[0,2],[1,1],[2,0]]]];
 function evalGrid(g,stake){
   const wins=[];let sum=0;
   for(const[id,name,cells]of LINES){const line=cells.map(([r,k])=>g[r][k]);const w=evaluate(line);if(w){wins.push({id,name,cells,...w});sum+=w.m}}
@@ -226,7 +225,7 @@ setInterval(()=>{
   if(!Table.isHost())return;const s=Table.state();if(!s)return;
   let ch=Table.ensureCpus(s);
   for(const c of Table.cpus(s)){if(Math.random()>.55)continue;
-    const v=s.cpus[c.pid],b=Math.min(v.chips,[80,80,160,400][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
+    const v=s.cpus[c.pid],b=Math.min(v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
     const g=newGrid(),{wins,back}=evalGrid(g,b);
     v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),w:back,b,n:wins.length,t:Date.now()};ch=true}
   if(ch)Table.publish({...s});
