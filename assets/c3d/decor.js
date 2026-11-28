@@ -135,8 +135,6 @@
     booth.rotation.y=.35;scene.add(booth);
     const tex=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#14090b';g.fillRect(0,0,w,h);g.font='900 60px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#f7d774';g.shadowColor='#f7d774';g.shadowBlur=14;g.fillText('CASHIER',w/2,h/2)});
     const s=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.65),new THREE.MeshBasicMaterial({map:tex}));s.position.set(0,3.1,0);booth.add(s);
-    // 係員
-    C3D.dealer(X-.3,Z-.9,.35,0x2a2a33);
     addObstacle({x:X,z:Z,w:4.6,d:1.6});shadow(X,Z,4.8,1.6);
   }
 
