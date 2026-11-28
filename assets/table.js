@@ -206,7 +206,23 @@ const Table=(()=>{
       if(mine.ready===key(s))setMine({ready:''});
       else{if(o.board.total()<=0){o.say('先にチップを置いてください','','lose');return}setMine({ready:key(s),bets:{...o.board.bets}})}
     }
-    o.board.onChanged=()=>{if(mine.ready)setMine({ready:'',bets:{...o.board.bets}});else ui()};
+    // 自分の賭けは常にみんなに見せる（準備OK後に変えたら準備OKを取り消す）
+    o.board.onChanged=()=>{const b={...o.board.bets};if(mine.ready)setMine({ready:'',bets:b});else if(mode==='multi')setMine({bets:b});else ui()};
+    const COLORS=['#4fc1e8','#f28b30','#b07ce8','#3fbf7f','#e85d9b','#e0c040','#7fb2ff'];
+    function colorMap(s){const m={};[...humans().map(h=>h.pid),...cpus(s).map(c=>c.pid)].forEach((id,i)=>m[id]=COLORS[i%COLORS.length]);return m}
+    function paintOthers(s){
+      document.querySelectorAll('.ob').forEach(e=>e.remove());
+      if(!s||mode==='lobby'||o.showOthers===false)return;
+      const cm=colorMap(s),list=[];
+      if(s.phase==='result')for(const[pid,st]of Object.entries(s.seats))if(pid!==myPid)list.push({pid,name:String(st.n||''),bets:st.bets});
+      if(s.phase==='bet'&&mode==='multi')for(const h of humans())if(!h.me&&okBets(h.p.bets))list.push({pid:h.pid,name:h.name,bets:h.p.bets});
+      for(const e of list)for(const[id,v]of Object.entries(e.bets||{})){
+        if(!/^[a-z0-9]{1,12}$/.test(id)||!(v>0))continue;
+        const el=document.querySelector(`[data-bet="${id}"]`);if(!el)continue;
+        let box=el.querySelector(':scope>.ob');if(!box){box=document.createElement('span');box.className='ob';el.appendChild(box)}
+        const i=document.createElement('i');i.style.setProperty('--c',cm[e.pid]||'#888');i.textContent=([...e.name.replace(/^CPU\s*/,'')][0]||'?')+(v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':v);i.title=`${e.name} ${fmt(v)}`;box.appendChild(i);
+      }
+    }
 
     async function onState(){
       const s=state();
@@ -225,16 +241,18 @@ const Table=(()=>{
     function seatsHTML(s){
       if(!s||mode==='lobby')return '';
       const meP=myPid;
-      if(s.phase==='result'&&busy)return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}"><b>${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span>結果は…</span></div>`).join('');
-      if(s.phase==='result')return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}"><b>${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span class="${st.net>0?'win':st.net<0?'lose':''}">${st.net>0?'+':st.net<0?'−':'±'}${fmt(Math.abs(+st.net||0))}</span></div>`).join('');
+      const cm=colorMap(s),dot=pid=>pid===meP?'':`<i class="dot" style="--c:${cm[pid]||'#888'}"></i>`;
+      if(s.phase==='result'&&busy)return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}"><b>${dot(pid)}${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span>結果は…</span></div>`).join('');
+      if(s.phase==='result')return Object.entries(s.seats).map(([pid,st])=>`<div class="s${pid===meP?' me':''}${st.cpu?' cpu':''}"><b>${dot(pid)}${esc(pid===meP?'あなた':String(st.n||'').slice(0,12))}</b><span>賭け ${fmt(sum(st.bets))}</span><span class="${st.net>0?'win':st.net<0?'lose':''}">${st.net>0?'+':st.net<0?'−':'±'}${fmt(Math.abs(+st.net||0))}</span></div>`).join('');
       const k=key(s);
       return humans().map(h=>{const r=mode==='solo'?'':h.pid===hostPid()?'ホスト':h.p.ready===k?'準備OK':'賭け中';
-        return `<div class="s${h.me?' me':''}"><b>${esc(h.me?'あなた':h.name)}</b><span>賭け ${fmt(h.me?o.board.total():sum(h.p.bets))}</span><span class="${r==='準備OK'?'win':''}">${r}</span></div>`}).join('')
-        +cpus(s).map(c=>`<div class="s cpu"><b>${esc(c.name)}</b><span>${fmt(c.chips)}</span><span>CPU</span></div>`).join('');
+        return `<div class="s${h.me?' me':''}"><b>${dot(h.pid)}${esc(h.me?'あなた':h.name)}</b><span>賭け ${fmt(h.me?o.board.total():sum(h.p.bets))}</span><span class="${r==='準備OK'?'win':''}">${r}</span></div>`}).join('')
+        +cpus(s).map(c=>`<div class="s cpu"><b>${dot(c.pid)}${esc(c.name)}</b><span>${fmt(c.chips)}</span><span>CPU</span></div>`).join('');
     }
     function ui(){
       const s=state();
       $('tbSeats')&&($('tbSeats').innerHTML=mode==='solo'&&!cpus(s).length?'':seatsHTML(s));
+      paintOthers(s);
       const host=isHost(),bet=s&&s.phase==='bet'&&!busy;
       o.startBtn.classList.toggle('hidden',!host);o.readyBtn.classList.toggle('hidden',host||mode!=='multi');
       o.startBtn.disabled=!bet||(o.board.total()===0&&!(mode==='multi'&&humans().some(h=>!h.me&&h.p.ready===key(s))));

@@ -89,3 +89,17 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
 .panel .sub{color:var(--muted);margin:0 0 12px}
 .err{color:#f2a49b;font-size:14px;min-height:1.4em;margin:6px 0 0}
 .note{font-size:13px!important;color:var(--muted)!important;margin-top:12px}
+/* 金額の手入力・全額 */
+.amtbox{display:flex;gap:6px;align-items:center}
+.amt{width:104px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:rgba(0,0,0,.3);color:var(--ink);font:700 16px "Zen Kaku Gothic New",sans-serif;padding:0 10px;text-align:right}
+.amt.on{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+.amt::placeholder{color:var(--muted);font-weight:500}
+.maxb{min-height:46px;padding:0 14px;border-radius:12px;border:2px solid var(--brass);background:transparent;color:var(--ink);font:700 15px "Zen Kaku Gothic New",sans-serif;cursor:pointer;white-space:nowrap}
+.maxb:hover:not(:disabled){background:rgba(217,178,95,.2)}
+.maxb:disabled,.amt:disabled{opacity:.4;cursor:not-allowed}
+/* ほかの人の賭け */
+.ob{position:absolute;left:3px;bottom:3px;display:flex;flex-wrap:wrap;gap:2px;max-width:calc(100% - 6px);pointer-events:none;z-index:2}
+.ob i{min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--c);color:#fff;font:700 10px/16px "Zen Kaku Gothic New",sans-serif;font-style:normal;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.5);white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:middle}
+.obnote{text-align:center;font-size:13px;color:var(--muted)}
+@media(max-width:600px){.amt{width:84px}.ob i{min-width:14px;height:14px;font-size:9px;line-height:14px}}

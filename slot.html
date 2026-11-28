@@ -86,7 +86,7 @@
     <button class="x" id="rulesClose" aria-label="閉じる">×</button>
     <h2 id="rt">スロットのルール</h2>
     <h3>遊び方</h3>
-    <ul><li>1回の賭け金（10〜500）を選ぶ</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li>真ん中の横線に並んだ絵柄で当たりが決まります</li></ul>
+    <ul><li>1回の賭け金を選ぶ（10〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li>真ん中の横線に並んだ絵柄で当たりが決まります</li></ul>
     <h3>当たり</h3>
     <ul><li>同じ絵柄が3つそろうと、配当表の倍率ぶんのチップが戻ります</li><li>チェリーは左から1つ・2つ並ぶだけでも当たり</li><li>例：100賭けてベルが3つ → 2,500戻る（+2,400）</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
@@ -115,7 +115,7 @@ const WEIGHT_TOTAL=SYMS.reduce((a,s)=>a+s[1],0);
 const PAY=[['seven',3,150],['bar',3,60],['bell',3,25],['melon',3,12],['cherry',3,10],['star',3,6],['cherry',2,4],['cherry',1,2]];
 const NAMES={seven:'セブン',bar:'BAR',bell:'ベル',melon:'スイカ',cherry:'チェリー',star:'スター'};
 const BETS=[10,50,100,500];
-let bet=Casino.ls.get('slot-bet')||10,busy=false,stake=0;if(!BETS.includes(bet))bet=10;
+let bet=Math.floor(+Casino.ls.get('slot-bet')||10),busy=false,stake=0;if(!(bet>=1))bet=10;
 let showing=[['star','seven','bell'],['cherry','seven','melon'],['bell','seven','star']];
 
 function rand(){const a=new Uint32Array(1);if(crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*2**32;return a[0]/2**32}
@@ -128,14 +128,20 @@ function evaluate(line){
   return null;
 }
 $('paytable').innerHTML=PAY.map(([s,n,m],i)=>`<tr data-i="${i}"><td><div class="icons">${Array.from({length:3},(_,k)=>k<n?SVG[s]:'<span class="any">—</span>').join('')}</div></td><td>${NAMES[s]}${n<3?` 左から${n}つ`:' 3つ'}</td><td>×${m}</td></tr>`).join('');
-$('betrow').insertAdjacentHTML('beforeend',BETS.map(v=>`<button class="bb" data-v="${v}">${v}</button>`).join(''));
-$('betrow').addEventListener('click',e=>{const b=e.target.closest('.bb');if(!b||busy)return;bet=+b.dataset.v;Casino.ls.set('slot-bet',bet);ui()});
+$('betrow').insertAdjacentHTML('beforeend',BETS.map(v=>`<button class="bb" data-v="${v}">${v}</button>`).join('')+`<span class="amtbox"><input class="amt" id="amt" type="number" inputmode="numeric" min="1" step="1" placeholder="金額" aria-label="1回の賭け金を入力"><button class="maxb" id="maxb" type="button">全額</button></span>`);
+$('betrow').addEventListener('click',e=>{const b=e.target.closest('.bb');if(!b||busy)return;bet=+b.dataset.v;$('amt').value='';Casino.ls.set('slot-bet',bet);ui()});
+$('amt').addEventListener('input',()=>{const v=Math.floor(+$('amt').value);if(v>=1&&!busy){bet=Math.min(v,Math.max(1,Casino.chips()));Casino.ls.set('slot-bet',bet);ui()}});
+$('maxb').addEventListener('click',()=>{if(busy||Casino.chips()<=0)return;bet=Casino.chips();$('amt').value=bet;Casino.ls.set('slot-bet',bet);ui()});
 
 const cell=s=>`<div class="sym">${SVG[s]}</div>`;
 function paintStatic(){for(let r=0;r<3;r++){const st=$('s'+r);st.style.transition='none';st.style.transform='translateY(0)';st.innerHTML=showing[r].map(cell).join('')}}
 function ui(){
-  document.querySelectorAll('.bb').forEach(b=>{b.classList.toggle('on',+b.dataset.v===bet);b.disabled=busy||+b.dataset.v>Casino.chips()});
-  if(!busy&&bet>Casino.chips()){const ok=BETS.filter(v=>v<=Casino.chips());if(ok.length)bet=ok[ok.length-1]}
+  if(!busy&&bet>Casino.chips()&&Casino.chips()>0){if(BETS.includes(bet)){const ok=BETS.filter(v=>v<=Casino.chips());bet=ok.length?ok[ok.length-1]:Casino.chips()}else bet=Casino.chips()}
+  const preset=BETS.includes(bet)&&$('amt').value==='';
+  document.querySelectorAll('.bb').forEach(b=>{b.classList.toggle('on',preset&&+b.dataset.v===bet);b.disabled=busy||+b.dataset.v>Casino.chips()});
+  $('amt').classList.toggle('on',!preset);if(!preset&&document.activeElement!==$('amt'))$('amt').value=bet;
+  $('amt').disabled=busy;$('maxb').disabled=busy||Casino.chips()<=0;
+  $('spin').textContent='';$('spin').append(`回す（${fmt(bet)}）`);
   $('spin').disabled=busy||bet>Casino.chips();
 }
 function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
