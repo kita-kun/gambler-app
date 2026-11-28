@@ -80,6 +80,17 @@ body.spectating .cabinet{display:none}
 .rank .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);margin-top:4px;overflow:hidden}
 .rank .bar i{display:block;height:100%;background:var(--brass)}
 .crown{font:900 clamp(22px,5vw,30px) "Zen Kaku Gothic New",sans-serif;color:#f7d774;text-align:center;margin:6px 0}
+.allbox h3{margin:0 0 8px;font-size:15px;color:var(--brass)}
+.allgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
+.allm{background:linear-gradient(#8f2a36,#5e1520);border:1.5px solid var(--brass);border-radius:14px;padding:8px;position:relative}
+.allm.done{opacity:.85}
+.allm .spechead{font-size:12px;margin-bottom:5px;gap:2px 6px}
+.allm .spechead b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.allm .specwrap{padding:5px;border-radius:9px}
+.allm .specgrid{gap:4px}
+.allm .specgrid div{border-radius:6px}
+.allm .specres{font-size:13px;margin-top:5px}
+.allm .fx-kakutei b{font-size:26px;-webkit-text-stroke:1.5px #c8202f}
 .others h2{margin:0 0 8px;font-size:14px;color:var(--muted);text-align:center}
 .mini3{display:flex;gap:2px;margin:4px 0}.mini3 svg{width:24px;height:24px;background:#fbf8ef;border-radius:4px;padding:2px}
 @media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}}
@@ -93,15 +104,7 @@ body.spectating .cabinet{display:none}
   </header>
   <div class="roombar" id="tbBar"></div>
 
-  <section class="specbox hidden" id="specBox" aria-live="polite">
-    <div class="spechead"><b id="specName"></b><span>さんの台</span><span id="specBet"></span></div>
-    <div class="specwrap"><div class="specgrid" id="specGrid"></div>
-      <svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true" id="specLines">
-        <line data-l="top" x1="4" y1="50" x2="296" y2="50"/><line data-l="mid" class="mid" x1="4" y1="150" x2="296" y2="150"/><line data-l="bot" x1="4" y1="250" x2="296" y2="250"/>
-        <line data-l="d1" x1="12" y1="12" x2="288" y2="288"/><line data-l="d2" x1="12" y1="288" x2="288" y2="12"/>
-      </svg></div>
-    <p class="specres" id="specRes"></p>
-  </section>
+  <section class="specbox hidden" id="specBox" aria-live="polite"></section>
   <section class="stage">
     <div class="leftcol">
     <div class="cabinet" id="cab">
@@ -120,7 +123,8 @@ body.spectating .cabinet{display:none}
       <div class="betrow" id="betrow"><span>1回の賭け</span></div>
       <div class="lever"><button class="btn main" id="spin">回す<small>Space</small></button></div>
     </div>
-    <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>横3本・斜め2本の5ラインのどこかに3つそろえば当たり</small></p></div>
+    <section class="allbox hidden" id="allBox" aria-label="みんなの台"><h3>みんなの台</h3><div class="allgrid" id="allGrid"></div></section>
+  <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>横3本・斜め2本の5ラインのどこかに3つそろえば当たり</small></p></div>
     <section class="battle hidden" id="battle" aria-live="polite"></section>
     </div>
     <aside class="pay">
@@ -142,12 +146,12 @@ body.spectating .cabinet{display:none}
     <button class="x" id="rulesClose" aria-label="閉じる">×</button>
     <h2 id="rt">スロットのルール</h2>
     <h3>遊び方</h3>
-    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
+    <ul><li>1回の賭け金を選ぶ（50〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li><b>確定演出</b>：回した瞬間に虹色に光って「確定！」が出たら、その回は必ず勝ち（チップが増える）です。777のときは必ず「プレミア確定」が出ます</li><li>当たりのラインは5本：横3本（上・中央・下）と斜め2本（✕の形）</li><li>賭け金は5ラインに均等に分かれます</li></ul>
     <h3>当たり</h3>
     <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷5）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの左から1つ・2つ並ぶだけでも当たり</li><li>例：500賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
     <h3>みんなで遊ぶ・CPU</h3>
-    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li><li><b>対戦</b>：ホストがターン数（5・10・20や好きな数）を決めて「対戦開始」。参加者（CPUを含む）がそれぞれ決めた回数だけ回し、チップをいちばん増やした人が優勝です。全員が回し終わると結果発表。ホストは途中で「対戦を終える」こともできます。対戦開始後に入った人は観戦になります</li><li>名前をタップすると、その人の台が上に出て、回転や当たりをそのまま観戦できます。「観戦だけする」で入ると自分は回さずに見るだけになります</li></ul>
+    <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li><li><b>対戦</b>：対戦中は全員の台が小さく並び、回る様子や当たりを同時に見られます。ホストがターン数（5・10・20や好きな数）を決めて「対戦開始」。参加者（CPUを含む）がそれぞれ決めた回数だけ回し、チップをいちばん増やした人が優勝です。全員が回し終わると結果発表。ホストは途中で「対戦を終える」こともできます。対戦開始後に入った人は観戦になります</li><li>名前をタップすると、その人の台が上に出て、回転や当たりをそのまま観戦できます。「観戦だけする」で入ると自分は回さずに見るだけになります</li></ul>
   </div>
 </div>
 
@@ -224,12 +228,17 @@ function spin(){
   clearHits();
   say('回っています…');
   const grid=newGrid();
+  // 確定演出：勝ちが決まっているときだけ出す（777は必ずプレミア）
+  const pre=evalGrid(grid,stake),preNet=pre.back-stake,jp=pre.wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3);
+  const kak=preNet>0&&(jp||Math.random()<(preNet>=stake*4?.6:.2))?(jp?2:1):0;
+  let stopRainbow=null;
   // リーチ：どれかのラインで左2つが 7・BAR・ベル でそろっている
   const reachLine=LINES.some(([,,cells])=>{const a=grid[cells[0][0]][cells[0][1]],b=grid[cells[1][0]][cells[1][1]];return a===b&&['seven','bar','bell'].includes(a)});
   let unreach=null;$('cab').classList.remove('party');
+  if(kak)stopRainbow=Fx.kakutei($('cab'),{premium:kak===2});
   const h=$('s0').firstElementChild?.offsetHeight||90;
   let done=0;
-  for(let r=0;r<3;r++){
+  const startReels=()=>{for(let r=0;r<3;r++){
     const n=reduce()?0:18+r*7;
     const syms=[...showing[r]];
     for(let k=0;k<n;k++)syms.push(pick());
@@ -243,10 +252,11 @@ function spin(){
     st.style.transition=`transform ${dur}s cubic-bezier(.25,.1,.2,1.04)`;
     st.style.transform=`translateY(${-dist}px)`;
     showing[r]=fin;
-    setTimeout(()=>{Fx.sound('stop');if(r===1&&reachLine)unreach=Fx.reach($('reels'));if(++done===3){unreach&&unreach();finish(grid)}},dur*1000+60);
-  }
+    setTimeout(()=>{Fx.sound('stop');if(r===1&&reachLine&&!kak)unreach=Fx.reach($('reels'));if(++done===3){unreach&&unreach();stopRainbow&&stopRainbow();finish(grid,kak)}},dur*1000+60);
+  }};
+  if(kak===2&&!reduce())setTimeout(startReels,1100);else startReels();
 }
-function finish(grid){
+function finish(grid,kak=0){
   paintStatic();
   const{wins,back}=evalGrid(grid,stake);
   if(wins.length){
@@ -262,7 +272,7 @@ function finish(grid){
     if(net>0){$('cab').classList.add('party');Fx.win({net,stake,jackpot,label:wins.length>1?`${wins.length}ライン同時！`:`${wins[0].name}で${NAMES[PAY[wins[0].i][0]]}`,from:$('reels')})}
     say(`${wins.length}ライン当たり！　${net>=0?'+':'−'}${fmt(Math.abs(net))}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,net>=0?'win':'');
   }else say(`ハズレ　−${fmt(stake)}`,'もう一度どうぞ','lose');
-  const patch={last:{s:grid.map(c=>c[1]),g:grid,l:wins.map(w=>w.id),w:back,b:stake,n:wins.length,t:Date.now()}};
+  const patch={last:{s:grid.map(c=>c[1]),g:grid,l:wins.map(w=>w.id),w:back,b:stake,n:wins.length,k:kak,t:Date.now()}};
   {const b=myBattle();if(b&&b.phase==='play'&&isPart(b)&&myBt.id===b.id&&myBt.spins<b.turns){myBt={...myBt,spins:myBt.spins+1,net:myBt.net+back-stake};patch.bt=myBt}}
   busy=false;Table.setMine(patch);ui();
 }
@@ -324,43 +334,67 @@ function renderBattle(){
 }
 Table.onChange(()=>{myBattle();if(document.activeElement!==$('btIn'))renderBattle();checkEnd();ui()});
 Table.onChange(renderOthers);
-/* 観戦：フォロー中の人の台を回して見せる */
-let specKey='',specTimer=null;
+/* ミニ台：観戦（1人）と対戦中の「みんなの台」で使う */
 const okGrid=g=>Array.isArray(g)&&g.length===3&&g.every(c=>Array.isArray(c)&&c.length===3&&c.every(x=>SYMKEYS.includes(x)));
-function paintSpec(g,hits=[]){$('specGrid').innerHTML=Array.from({length:9},(_,i)=>{const r=Math.floor(i/3),k=i%3;const sym=g?g[r][k]:'star';return `<div class="${hits.some(([a,b])=>a===r&&b===k)?'hit':''}">${SVG[sym]}</div>`}).join('')}
+const LINE_SVG='<svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true"><line data-l="top" x1="4" y1="50" x2="296" y2="50"/><line data-l="mid" class="mid" x1="4" y1="150" x2="296" y2="150"/><line data-l="bot" x1="4" y1="250" x2="296" y2="250"/><line data-l="d1" x1="12" y1="12" x2="288" y2="288"/><line data-l="d2" x1="12" y1="288" x2="288" y2="12"/></svg>';
+function newMini(cls){const el=document.createElement('div');el.className=cls;el.innerHTML=`<div class="spechead"><b class="mn"></b><span class="mx"></span></div><div class="specwrap"><div class="specgrid"></div>${LINE_SVG}</div><p class="specres"></p>`;return{el,key:'',timer:null}}
+function miniGrid(m,g,hits=[]){m.el.querySelector('.specgrid').innerHTML=Array.from({length:9},(_,i)=>{const r=Math.floor(i/3),k=i%3;const sym=g?g[r][k]:'star';return `<div class="${hits.some(([a,b])=>a===r&&b===k)?'hit':''}">${SVG[sym]}</div>`}).join('')}
+function miniShow(m,pid,name,extra,l,big){
+  m.el.querySelector('.mn').textContent=name;m.el.querySelector('.mx').textContent=extra;
+  const res=m.el.querySelector('.specres'),lines=m.el.querySelectorAll('.lines line'),grid=m.el.querySelector('.specgrid');
+  if(!l||!okGrid(l.g)){if(m.key!==pid+':none'){m.key=pid+':none';miniGrid(m);res.textContent='まだ回していません';res.className='specres';lines.forEach(x=>x.classList.remove('on'))}return}
+  const k=pid+':'+l.t;if(k===m.key)return;
+  const first=!m.key.startsWith(pid+':')||m.key.endsWith(':none');m.key=k;
+  const ls=(Array.isArray(l.l)?l.l:[]).filter(id=>LINES.some(L=>L[0]===id));
+  const done=()=>{
+    grid.classList.remove('spinning');
+    miniGrid(m,l.g,ls.flatMap(id=>LINES.find(L=>L[0]===id)[2]));
+    lines.forEach(x=>x.classList.toggle('on',ls.includes(x.dataset.l)));
+    const net=(+l.w||0)-(+l.b||0);
+    res.textContent=ls.length?`${ls.length}ライン ${net>=0?'+':'−'}${fmt(Math.abs(net))}`:`ハズレ −${fmt(+l.b||0)}`;
+    res.className='specres '+(net>0?'win':'lose');
+    if(net>0&&!first){const b=grid.getBoundingClientRect();Fx.burst(big?(net>=(+l.b||1)*4?50:20):(net>=(+l.b||1)*4?24:8),{x:b.left+b.width/2,y:b.top+b.height/2});if(big)Fx.sound(net>=(+l.b||1)*4?'big':'coin')}
+  };
+  lines.forEach(x=>x.classList.remove('on'));clearInterval(m.timer);
+  if(first||reduce()){done();return}
+  res.textContent='回っています…';res.className='specres';grid.classList.add('spinning');
+  let stop=null;if(l.k===1||l.k===2)stop=Fx.kakutei(m.el.querySelector('.specwrap'),{premium:l.k===2,ms:1100,quiet:!big});
+  const t0=Date.now(),wait=l.k===2?900:0;
+  m.timer=setInterval(()=>{const el=Date.now()-t0-wait;
+    miniGrid(m,[0,1,2].map(r=>el>500+r*350?l.g[r]:[pick(),pick(),pick()]));
+    if(el>1300){clearInterval(m.timer);stop&&stop();if(big)Fx.sound('stop');done()}},80);
+}
+const specMini=newMini('specin');$('specBox').appendChild(specMini.el);
+const battleOn=()=>{const b=btOf(Table.state());return Table.mode()!=='lobby'&&b?b:null};
 function renderSpec(){
   const pid=Table.focus(),box=$('specBox');
   const h=pid&&Table.humans().find(x=>x.pid===pid&&!x.me),c=pid&&Table.cpus().find(x=>x.pid===pid),t=h||c;
-  if(!t||Table.mode()==='lobby'){box.classList.add('hidden');specKey='';return}
+  if(!t||Table.mode()==='lobby'||battleOn()){box.classList.add('hidden');specMini.key='';return}
   box.classList.remove('hidden');
   const l=h?h.p.last:c.v.last;
-  $('specName').textContent=t.name;
-  if(!l||!okGrid(l.g)){if(specKey!==pid+':none'){specKey=pid+':none';paintSpec(null);$('specBet').textContent='';$('specRes').textContent='まだ回していません';$('specRes').className='specres';document.querySelectorAll('#specLines line').forEach(x=>x.classList.remove('on'))}return}
-  const k=pid+':'+l.t;if(k===specKey)return;
-  const first=!specKey.startsWith(pid+':')||specKey.endsWith(':none');specKey=k;
-  const lines=(Array.isArray(l.l)?l.l:[]).filter(id=>LINES.some(L=>L[0]===id));
-  const done=()=>{
-    $('specGrid').classList.remove('spinning');
-    const hits=lines.flatMap(id=>LINES.find(L=>L[0]===id)[2]);
-    paintSpec(l.g,hits);
-    document.querySelectorAll('#specLines line').forEach(x=>x.classList.toggle('on',lines.includes(x.dataset.l)));
-    const net=(+l.w||0)-(+l.b||0);
-    $('specRes').textContent=lines.length?`${lines.length}ライン当たり ${net>=0?'+':'−'}${fmt(Math.abs(net))}`:`ハズレ −${fmt(+l.b||0)}`;
-    $('specRes').className='specres '+(net>0?'win':'lose');
-    if(net>0&&!first){const b=$('specGrid').getBoundingClientRect();Fx.burst(net>=(+l.b||1)*4?50:20,{x:b.left+b.width/2,y:b.top+b.height/2});Fx.sound(net>=(+l.b||1)*4?'big':'coin')}
-  };
-  $('specBet').textContent=`賭け ${fmt(+l.b||0)}`;
-  document.querySelectorAll('#specLines line').forEach(x=>x.classList.remove('on'));
-  clearInterval(specTimer);
-  if(first||reduce()){done();return}
-  $('specRes').textContent='回っています…';$('specRes').className='specres';
-  $('specGrid').classList.add('spinning');
-  const t0=Date.now();
-  specTimer=setInterval(()=>{const el=Date.now()-t0;
-    const g=[0,1,2].map(r=>el>500+r*350?l.g[r]:[pick(),pick(),pick()]);paintSpec(g);
-    if(el>1300){clearInterval(specTimer);Fx.sound('stop');done()}},80);
+  miniShow(specMini,pid,t.name,`さんの台${l&&l.b?' ・ 賭け '+fmt(+l.b):''}`,l,true);
 }
 Table.onChange(renderSpec);
+/* 対戦中は全員の台を並べて見せる */
+const minis={};
+function renderAll(){
+  const b=battleOn(),box=$('allBox');
+  if(!b){box.classList.add('hidden');return}
+  box.classList.remove('hidden');
+  const me=Table.myPid(),st=standings(b),hs=Table.humans(),cs=(Table.state()||{}).cpus||{};
+  const order=st.filter(r=>r.pid!==me);
+  const grid=$('allGrid');
+  for(const id of Object.keys(minis))if(!order.some(r=>r.pid===id)){minis[id].el.remove();clearInterval(minis[id].timer);delete minis[id]}
+  order.forEach((r,i)=>{
+    let m=minis[r.pid];if(!m){m=minis[r.pid]=newMini('allm')}
+    if(grid.children[i]!==m.el)grid.insertBefore(m.el,grid.children[i]||null);
+    const h=hs.find(x=>x.pid===r.pid),l=r.cpu?cs[r.pid]?.last:h?.p?.last;
+    m.el.classList.toggle('done',r.spins>=b.turns||r.gone);
+    miniShow(m,r.pid,`${i+1}位 ${r.name}`,`${r.spins}/${b.turns} ・ ${r.net>0?'+':r.net<0?'−':'±'}${fmt(Math.abs(r.net))}${r.gone?' ・ 離脱':''}`,l,false);
+  });
+  $('othersBox').classList.add('hidden');
+}
+Table.onChange(renderAll);
 setInterval(()=>{
   if(!Table.isHost())return;const s=Table.state();if(!s)return;
   let ch=Table.ensureCpus(s);
@@ -371,7 +405,8 @@ setInterval(()=>{
     if(Math.random()>(rec?.85:.55))continue;
     const v=s.cpus[c.pid],b=Math.min(v.chips,[50,50,100,250][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
     const g=newGrid(),{wins,back}=evalGrid(g,b);
-    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,t:Date.now()};ch=true;
+    const cj=wins.some(w=>PAY[w.i][0]==='seven'&&PAY[w.i][1]===3),ck=back>b&&(cj||Math.random()<(back-b>=b*4?.6:.2))?(cj?2:1):0;
+    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),g,l:wins.map(w=>w.id),w:back,b,n:wins.length,k:ck,t:Date.now()};ch=true;
     if(rec){rec.spins++;rec.net+=back-b}}
   if(ch)Table.publish({...s});
   checkEnd();

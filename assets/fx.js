@@ -18,6 +18,8 @@ const Fx=(()=>{
     coin(){tone(N(88),0,.09,'square',.08);tone(N(95),.07,.35,'square',.08)},
     win(){[76,79,84].forEach((n,i)=>tone(N(n),i*.09,.28,'triangle',.18));sounds.coin()},
     big(){[72,76,79,84,79,84,88].forEach((n,i)=>tone(N(n),i*.11,.3,'square',.09));[48,55,60].forEach((n,i)=>tone(N(n),i*.33,.5,'triangle',.2));for(let i=0;i<8;i++)setTimeout(sounds.coin,300+i*140)},
+    kakutei(){[60,64,67,72,76,79,84,88].forEach((n,i)=>tone(N(n),i*.045,.22,'square',.07));setTimeout(()=>{tone(N(96),0,.9,'sine',.22);tone(N(103),0,.9,'sine',.12)},380)},
+    premium(){tone(N(36),0,.7,'sawtooth',.12,.5);setTimeout(()=>sounds.kakutei(),650);setTimeout(()=>{[84,88,91,96,100].forEach((n,i)=>tone(N(n),i*.08,.5,'triangle',.14))},1200)},
     mega(){sounds.big();setTimeout(()=>{[84,88,91,96].forEach((n,i)=>tone(N(n),i*.1,.6,'square',.08));tone(N(36),0,1.2,'sawtooth',.08)},850);for(let i=0;i<14;i++)setTimeout(sounds.coin,900+i*110)},
   };
 
@@ -48,7 +50,15 @@ const Fx=(()=>{
 .fx-reach{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4}
 .fx-reach b{font:900 clamp(34px,8vw,60px) "Zen Kaku Gothic New",sans-serif;color:#fff;background:linear-gradient(90deg,#e8452c,#f7c948);padding:4px 22px;border-radius:14px;box-shadow:0 0 30px rgba(247,201,72,.8);animation:fxreach .35s ease-in-out infinite alternate}
 @keyframes fxreach{from{transform:scale(.92) rotate(-3deg)}to{transform:scale(1.06) rotate(3deg)}}
-@media(prefers-reduced-motion:reduce){.fx-rays,.fx-title,.fx-reach b{animation:none!important}}`;
+.fx-kakutei{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:6;border-radius:inherit;overflow:hidden}
+.fx-kakutei::before{content:"";position:absolute;inset:-40%;background:conic-gradient(#ff3b3b,#ffb02e,#fff23a,#3bff7a,#3bd8ff,#7a5bff,#ff3bd2,#ff3b3b);animation:fxspin 1.2s linear infinite;opacity:.55;mix-blend-mode:screen}
+.fx-kakutei::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,255,255,0) 60%);animation:fxflash .9s ease-out forwards}
+.fx-kakutei b{position:relative;font:900 clamp(44px,12vw,84px)/1 "Zen Kaku Gothic New",sans-serif;color:#fff;-webkit-text-stroke:3px #c8202f;text-shadow:0 0 24px #fff,0 0 40px #ffd75a;animation:fxpop .45s cubic-bezier(.2,1.8,.4,1) both,fxpulse .35s ease-in-out .45s infinite alternate;white-space:nowrap}
+.fx-kakutei.premium{background:rgba(0,0,0,.65)}
+.fx-kakutei.premium b{-webkit-text-stroke:3px #7a5bff;font-size:clamp(36px,10vw,70px)}
+.fx-rainbow{animation:fxrainbow .6s linear infinite!important}
+@keyframes fxrainbow{0%{border-color:#ff3b3b;box-shadow:0 0 30px #ff3b3b}25%{border-color:#fff23a;box-shadow:0 0 30px #fff23a}50%{border-color:#3bff7a;box-shadow:0 0 30px #3bff7a}75%{border-color:#3bd8ff;box-shadow:0 0 30px #3bd8ff}100%{border-color:#ff3bd2;box-shadow:0 0 30px #ff3bd2}}
+@media(prefers-reduced-motion:reduce){.fx-rays,.fx-title,.fx-reach b,.fx-kakutei::before,.fx-kakutei b,.fx-rainbow{animation:none!important}}`;
     document.head.appendChild(st);
     layer=document.createElement('div');layer.className='fx-layer';layer.setAttribute('aria-hidden','true');
     canvas=document.createElement('canvas');layer.appendChild(canvas);document.body.appendChild(layer);
@@ -118,6 +128,16 @@ const Fx=(()=>{
     const d=document.createElement('div');d.className='fx-reach';d.innerHTML='<b>リーチ！</b>';
     container.appendChild(d);return()=>d.remove();
   }
+  /* 確定演出：当たりが決まっているときだけ呼ぶ */
+  function kakutei(container,{premium=false,ms=1300,quiet=false}={}){
+    mount();if(!quiet)sounds[premium?'premium':'kakutei']();
+    const d=document.createElement('div');d.className='fx-kakutei'+(premium?' premium':'');d.innerHTML=`<b>${premium?'プレミア確定':'確定！'}</b>`;
+    if(getComputedStyle(container).position==='static')container.style.position='relative';
+    container.appendChild(d);container.classList.add('fx-rainbow');
+    navigator.vibrate&&!quiet&&navigator.vibrate(premium?[120,60,120,60,300]:[60,40,120]);
+    setTimeout(()=>d.remove(),premium?ms+900:ms);
+    return()=>container.classList.remove('fx-rainbow');
+  }
   function muteButton(){
     const b=document.createElement('button');b.className='fx-mute';b.type='button';
     const paint=()=>{b.textContent=muted?'音：オフ':'音：オン';b.setAttribute('aria-pressed',String(!muted))};
@@ -126,5 +146,5 @@ const Fx=(()=>{
   }
   function addMute(){mount();const host=document.querySelector('.brand');if(host&&!host.querySelector('.fx-mute'))host.appendChild(muteButton())}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addMute);else addMute();
-  return{win,reach,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
+  return{win,reach,kakutei,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
 })();
