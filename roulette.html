@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ルーレット</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/casino.css">
+<style>
+/* VOICE: 回転する木と真鍮のホイール、静かな期待感。
+   IDEA: 本物のヨーロピアンルーレット台（0が1つ）を縦に置いたもの。
+   PICTURE: 大きなホイールと、縦長の賭け盤。
+   COLOUR and TYPE: マホガニーと真鍮、赤と黒のポケット、0は緑。
+   LAYOUT: PCではホイール左・賭け盤右。スマホではホイールが上、賭け盤が下。 */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;align-items:start}
+.wheelbox{display:flex;flex-direction:column;align-items:center;gap:10px;position:sticky;top:12px}
+.wheel{width:min(100%,420px);aspect-ratio:1;position:relative}
+.wheel svg{width:100%;height:100%;display:block}
+#rotor{transform-origin:200px 200px;transition:transform 4.6s cubic-bezier(.12,.62,.16,1)}
+.ball{transition:opacity .3s}
+.hist{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:30px}
+.hist i{font:700 13px/28px "Zen Kaku Gothic New",sans-serif;font-style:normal;width:30px;height:28px;border-radius:6px;text-align:center;color:#fff}
+.R{background:#b5332b}.K{background:#1b1b1f}.G{background:#1f8a4c}
+.board{display:grid;grid-template-columns:1.15fr 1fr repeat(3,minmax(0,1.1fr));grid-template-rows:auto repeat(12,minmax(34px,auto)) auto;gap:3px}
+.board .spot{border-radius:6px;padding:2px;font-size:15px}
+.num{color:#fff;font:700 17px "Playfair Display",serif!important}
+.num.R{background:#a52d25}.num.K{background:#1b1b1f}.num.G{background:#1f7f47}
+.num:hover:not(:disabled){filter:brightness(1.25)}
+.num.hit{background:#f7d774!important;color:#1b1b1f}
+.zero{grid-column:3/6;grid-row:1}
+.out{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.05em;font-size:14px!important}
+.out.red{background:#a52d25}.out.black{background:#1b1b1f}
+.out .dia{writing-mode:horizontal-tb}
+.colb{font-size:13px!important}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}.wheelbox{position:static}.wheel{width:min(80vw,300px)}}
+@media(max-width:420px){.out{font-size:12px!important}.num{font-size:15px!important}}
+</style>
+</head>
+<body>
+<main class="table">
+  <header>
+    <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Roulette</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
+    <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>賭け</span><b id="total">0</b></div>
+  </header>
+
+  <section class="stage">
+    <div class="wheelbox">
+      <div class="wheel"><svg viewBox="0 0 400 400" aria-label="ルーレットのホイール">
+        <defs><radialGradient id="wood" cx="50%" cy="45%"><stop offset="0" stop-color="#8a5a2b"/><stop offset="1" stop-color="#4a2c12"/></radialGradient>
+        <radialGradient id="cone" cx="45%" cy="40%"><stop offset="0" stop-color="#e7c77a"/><stop offset="1" stop-color="#8f6a26"/></radialGradient></defs>
+        <circle cx="200" cy="200" r="198" fill="url(#wood)"/>
+        <circle cx="200" cy="200" r="178" fill="#2a1708"/>
+        <g id="rotor"></g>
+        <polygon points="200,6 190,24 210,24" fill="#d9b25f"/>
+        <circle class="ball" id="ball" cx="200" cy="34" r="8" fill="#fff" stroke="#bbb" opacity="0"/>
+      </svg></div>
+      <div class="msg" aria-live="polite"><p id="msg">チップを選んで、盤に置いてください<small>数字・色・偶数奇数などに賭けられます</small></p></div>
+      <div class="hist" id="hist" aria-label="これまでの出目"></div>
+    </div>
+    <div class="board" id="board"></div>
+  </section>
+
+  <div class="dock">
+    <div class="chips" id="chips"></div>
+    <div class="controls">
+      <button class="btn" id="undo">1つ戻す</button>
+      <button class="btn" id="clear">クリア</button>
+      <button class="btn" id="rebet">同じ賭け</button>
+      <button class="btn main" id="spin">回す<small>Enter</small></button>
+    </div>
+    <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
+  </div>
+</main>
+
+<div class="overlay hidden" id="rules" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="panel">
+    <button class="x" id="rulesClose" aria-label="閉じる">×</button>
+    <h2 id="rt">ルーレットのルール</h2>
+    <h3>目的</h3>
+    <p>ホイールを回し、玉が止まる数字（0〜36）を予想します。0が1つのヨーロピアン式です。</p>
+    <h3>遊び方</h3>
+    <ul><li>下のチップで金額を選び、盤のマスを押して置く（何か所でも）</li><li>「回す」を押すと結果が出ます</li><li>0は赤でも黒でもなく、偶数・奇数・大小の賭けはすべて負けになります</li></ul>
+    <h3>配当（賭け金に対して）</h3>
+    <table><tr><td>数字1つ</td><td>35倍</td></tr><tr><td>ダズン（1〜12／13〜24／25〜36）</td><td>2倍</td></tr><tr><td>列（縦1列の12個、盤の一番下）</td><td>2倍</td></tr><tr><td>赤／黒、偶数／奇数、1〜18／19〜36</td><td>1倍</td></tr></table>
+  </div>
+</div>
+
+<script src="assets/casino.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const {fmt,esc}=Casino;
+const ORDER=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const colorOf=n=>n===0?'G':REDS.has(n)?'R':'K';
+let busy=false,rot=0,hist=Casino.ls.get('rou-hist')||[];if(!Array.isArray(hist))hist=[];
+
+/* ホイール */
+{
+  const P=(a,r)=>`${(200+r*Math.sin(a)).toFixed(2)},${(200-r*Math.cos(a)).toFixed(2)}`;
+  const n=ORDER.length,step=Math.PI*2/n;let h='';
+  ORDER.forEach((num,i)=>{const a0=i*step,a1=(i+1)*step,am=(i+.5)*step;
+    const fill={G:'#1f8a4c',R:'#b5332b',K:'#1b1b1f'}[colorOf(num)];
+    h+=`<polygon points="${P(a0,172)} ${P(a1,172)} ${P(a1,118)} ${P(a0,118)}" fill="${fill}" stroke="#d9b25f" stroke-width=".8"/>`;
+    const [x,y]=P(am,152).split(',');
+    h+=`<text x="${x}" y="${y}" fill="#fff" font-family="Playfair Display,serif" font-weight="700" font-size="13" text-anchor="middle" dominant-baseline="central" transform="rotate(${(am*180/Math.PI).toFixed(2)} ${x} ${y})">${num}</text>`});
+  h+='<circle cx="200" cy="200" r="118" fill="url(#cone)"/><circle cx="200" cy="200" r="70" fill="#5a3a16" stroke="#d9b25f" stroke-width="3"/>';
+  for(let k=0;k<4;k++)h+=`<rect x="196" y="120" width="8" height="160" rx="4" fill="#d9b25f" transform="rotate(${k*45} 200 200)"/>`;
+  h+='<circle cx="200" cy="200" r="16" fill="#e7c77a"/>';
+  $('rotor').innerHTML=h;
+}
+
+/* 賭け盤 */
+{
+  let h='<button class="spot num G zero" data-bet="n0">0</button>';
+  for(let r=1;r<=12;r++)for(let c=1;c<=3;c++){const n=(r-1)*3+c;h+=`<button class="spot num ${colorOf(n)}" data-bet="n${n}" style="grid-row:${r+1};grid-column:${c+2}">${n}</button>`}
+  ['1〜12','13〜24','25〜36'].forEach((t,i)=>h+=`<button class="spot" data-bet="doz${i+1}" style="grid-row:${i*4+2}/span 4;grid-column:2">${t}<small>2倍</small></button>`);
+  [['low','1〜18'],['even','偶数'],['red','赤'],['black','黒'],['odd','奇数'],['high','19〜36']].forEach(([k,t],i)=>h+=`<button class="spot out ${k}" data-bet="${k}" style="grid-row:${i*2+2}/span 2;grid-column:1">${t}</button>`);
+  for(let c=1;c<=3;c++)h+=`<button class="spot colb" data-bet="col${c}" style="grid-row:14;grid-column:${c+2}">2倍<small>この列</small></button>`;
+  $('board').innerHTML=h;
+}
+
+function wins(id,n){
+  if(id.startsWith('n'))return +id.slice(1)===n?35:-1;
+  if(n===0)return -1;
+  if(id.startsWith('doz')){const d=+id.slice(3);return Math.ceil(n/12)===d?2:-1}
+  if(id.startsWith('col')){const c=+id.slice(3);return ((n-1)%3)+1===c?2:-1}
+  const ok={low:n<=18,high:n>=19,even:n%2===0,odd:n%2===1,red:REDS.has(n),black:!REDS.has(n)}[id];
+  return ok?1:-1;
+}
+
+const board=Casino.Board({chipsEl:$('chips'),onChange:ui});
+board.onFlash(t=>say(t,'','lose'));
+function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
+function ui(){
+  $('total').textContent=fmt(board.total());
+  const none=board.total()===0;
+  $('spin').disabled=busy||none;$('undo').disabled=busy||none;$('clear').disabled=busy||none;
+  $('rebet').disabled=busy||!none||!board.canRebet();
+}
+function renderHist(){$('hist').innerHTML=hist.slice(-14).reverse().map(n=>`<i class="${colorOf(n)}">${n}</i>`).join('')}
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function spin(){
+  if(busy||board.total()===0)return;
+  if(board.total()>Casino.chips()){say('チップが足りません','','lose');return}
+  busy=true;board.lock(true);board.commit();ui();
+  document.querySelectorAll('.spot.hit').forEach(s=>s.classList.remove('hit'));
+  const arr=new Uint32Array(1);crypto.getRandomValues?crypto.getRandomValues(arr):arr[0]=Math.random()*2**32;
+  const n=ORDER[arr[0]%37];
+  const idx=ORDER.indexOf(n),center=(idx+.5)*360/37;
+  const cur=((rot%360)+360)%360,target=((360-center)%360+360)%360;
+  rot+=360*6+((target-cur+360)%360);
+  $('ball').setAttribute('opacity','0');
+  $('rotor').style.transform=`rotate(${rot}deg)`;
+  say('回っています…');
+  setTimeout(()=>finish(n),reduce()?50:4700);
+}
+function finish(n){
+  $('ball').setAttribute('opacity','1');
+  let net=0;const won=[];
+  for(const[id,v]of Object.entries(board.bets)){const m=wins(id,n);net+=m>0?v*m:-v;if(m>0)won.push(id)}
+  Casino.add(net);
+  document.querySelector(`[data-bet="n${n}"]`).classList.add('hit');
+  if(n){const auto=['doz'+Math.ceil(n/12),'col'+(((n-1)%3)+1),n<=18?'low':'high',n%2?'odd':'even',REDS.has(n)?'red':'black'];auto.forEach(id=>document.querySelector(`[data-bet="${id}"]`).classList.add('hit'))}
+  hist.push(n);hist=hist.slice(-50);Casino.ls.set('rou-hist',hist);renderHist();
+  const cname={G:'緑',R:'赤',K:'黒'}[colorOf(n)];
+  say(`${n}（${cname}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,won.length?`当たり ${won.length}か所`:'当たりはありませんでした',net>0?'win':net<0?'lose':'');
+  board.clear();busy=false;board.lock(false);ui();
+}
+$('spin').onclick=spin;$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();spin()}});
+Casino.initPage({onReset:()=>{board.render();ui()}});
+Casino.onChips(ui);
+renderHist();board.render();ui();
+}
+</script>
+</body>
+</html>

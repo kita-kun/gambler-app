@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>バカラ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/casino.css">
+<style>
+/* VOICE: 静かで格調のあるバカラ台。
+   IDEA: 青のプレイヤー、赤のバンカーが向かい合う台と、結果を記録する罫線。
+   PICTURE: 2つの手札の枠と大きな合計数字。
+   COLOUR and TYPE: フェルトの緑に青と赤。Playfair Display の数字。
+   LAYOUT: 上に手札2つ、中央に結果、下に賭け枠と罫線、操作は下に固定。 */
+.duel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.side-box{border-radius:16px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px;border:2px solid var(--col);background:color-mix(in srgb,var(--col) 10%,transparent);transition:box-shadow .2s}
+.side-box.won{box-shadow:0 0 0 3px #f7d774,0 0 24px rgba(247,215,116,.35)}
+.side-box h2{margin:0;font:900 20px "Playfair Display",serif;color:var(--col);letter-spacing:.02em}
+.side-box h2 small{font:700 13px "Zen Kaku Gothic New",sans-serif;color:var(--muted);margin-left:6px}
+.pl{--col:#6fa0e6}.bk{--col:#e0685c}
+.total{font:900 clamp(34px,6vw,48px)/1 "Playfair Display",serif;min-height:1em}
+.hand{display:flex;justify-content:center;align-items:center;min-height:130px}
+.zones{display:grid;grid-template-columns:1fr 1.6fr 1.2fr 1.6fr 1fr;gap:8px}
+.zones .spot{border-radius:14px;min-height:84px;font-size:18px}
+.zones .spot b{font:900 20px "Playfair Display",serif}
+.zones .p{border-color:#6fa0e6}.zones .b{border-color:#e0685c}.zones .t{border-color:#4cbf80}
+.road{display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,22px);grid-auto-columns:22px;gap:3px;overflow-x:auto;padding:8px;background:rgba(251,248,239,.95);border-radius:10px;min-height:166px}
+.road i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 11px "Zen Kaku Gothic New",sans-serif;font-style:normal;color:#fff}
+.road .P{background:#2f6fc6}.road .B{background:#c43a2e}.road .T{background:#2b9a5d}
+.roadwrap{display:flex;flex-direction:column;gap:6px}
+.roadwrap span{font-size:13px;color:var(--muted)}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.stats b{color:var(--ink)}
+@media(max-width:600px){.zones{grid-template-columns:repeat(6,minmax(0,1fr))}.zones .spot{grid-column:span 2;min-height:60px;font-size:15px}.zones [data-bet=p],.zones [data-bet=b]{grid-column:span 3;order:-1}.hand{min-height:80px}.side-box{padding:10px 6px}.side-box h2 small{display:none}.hand .card{width:46px;height:66px;margin-left:-14px;border-radius:6px}.hand .card .c{font-size:12px;top:4px;left:5px}.hand .card .c i{font-size:10px}.hand .card .br{display:none}.hand .card .mid{font-size:22px}.hand .card.side{margin-left:10px}}
+</style>
+</head>
+<body>
+<main class="table">
+  <header>
+    <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Baccarat</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
+    <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>賭け</span><b id="total">0</b></div>
+  </header>
+
+  <section class="duel">
+    <div class="side-box pl" id="pBox"><h2>PLAYER<small>プレイヤー</small></h2><div class="hand" id="pHand"></div><div class="total" id="pTot"></div></div>
+    <div class="side-box bk" id="bBox"><h2>BANKER<small>バンカー</small></h2><div class="hand" id="bHand"></div><div class="total" id="bTot"></div></div>
+  </section>
+
+  <div class="msg" aria-live="polite"><p id="msg">チップを選んで、勝つと思うほうに置いてください<small>9に近いほうが勝ち</small></p></div>
+
+  <section class="zones">
+    <button class="spot p" data-bet="pp">Pペア<small>11倍</small></button>
+    <button class="spot p" data-bet="p"><b>PLAYER</b><small>1倍</small></button>
+    <button class="spot t" data-bet="t"><b>TIE</b><small>引き分け 8倍</small></button>
+    <button class="spot b" data-bet="b"><b>BANKER</b><small>0.95倍</small></button>
+    <button class="spot b" data-bet="bp">Bペア<small>11倍</small></button>
+  </section>
+
+  <section class="roadwrap">
+    <div class="stats"><span>これまでの結果</span><span>P <b id="cP">0</b></span><span>B <b id="cB">0</b></span><span>T <b id="cT">0</b></span></div>
+    <div class="road" id="road" aria-label="これまでの勝敗"></div>
+  </section>
+
+  <div class="dock">
+    <div class="chips" id="chips"></div>
+    <div class="controls">
+      <button class="btn" id="undo">1つ戻す</button>
+      <button class="btn" id="clear">クリア</button>
+      <button class="btn" id="rebet">同じ賭け</button>
+      <button class="btn main" id="deal">配る<small>Enter</small></button>
+    </div>
+    <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
+  </div>
+</main>
+
+<div class="overlay hidden" id="rules" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="panel">
+    <button class="x" id="rulesClose" aria-label="閉じる">×</button>
+    <h2 id="rt">バカラのルール</h2>
+    <h3>目的</h3>
+    <p>「プレイヤー」と「バンカー」のどちらの手が9に近いかを当てます。あなたはどちらにも賭けられます。</p>
+    <h3>数え方</h3>
+    <ul><li>A＝1、2〜9＝そのまま、10・J・Q・K＝0</li><li>合計の下1桁だけを見ます（7＋8＝15 → 5）</li></ul>
+    <h3>3枚目のカード</h3>
+    <ul><li>どちらかが最初の2枚で8か9（ナチュラル）ならそこで終わり</li><li>プレイヤーは0〜5なら3枚目を引く、6・7なら止まる</li><li>バンカーは決まった表に従って引く（自動）</li></ul>
+    <h3>配当（賭け金に対して）</h3>
+    <table><tr><td>プレイヤー</td><td>1倍</td></tr><tr><td>バンカー（5%手数料）</td><td>0.95倍</td></tr><tr><td>タイ（引き分け）</td><td>8倍</td></tr><tr><td>Pペア／Bペア（最初の2枚が同じ数字）</td><td>11倍</td></tr></table>
+    <p>引き分けのとき、プレイヤーとバンカーへの賭けは戻ってきます。</p>
+  </div>
+</div>
+
+<script src="assets/casino.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const {fmt,esc}=Casino;
+const SYM={s:'♠',h:'♥',d:'♦',c:'♣'},RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+let shoe=[],busy=false,road=Casino.ls.get('bac-road')||[];
+if(!Array.isArray(road))road=[];
+function newShoe(){shoe=[];for(let d=0;d<8;d++)for(const s of 'shdc')for(const r of RANKS)shoe.push(r+s);for(let i=shoe.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shoe[i],shoe[j]]=[shoe[j],shoe[i]]}}
+const draw=()=>{if(shoe.length<20)newShoe();return shoe.pop()};
+const pt=c=>{const r=c.slice(0,-1);return r==='A'?1:['10','J','Q','K'].includes(r)?0:+r};
+const tot=h=>h.reduce((a,c)=>a+pt(c),0)%10;
+const rank=c=>c.slice(0,-1);
+function cardHTML(c,side){const r=rank(c),s=SYM[c.slice(-1)],red='hd'.includes(c.slice(-1));return `<div class="card${red?' r':''}${side?' side':''}"><span class="c tl">${r}<i>${s}</i></span><span class="mid">${s}</span><span class="c br">${r}<i>${s}</i></span></div>`}
+
+const board=Casino.Board({chipsEl:$('chips'),onChange:ui});
+board.onFlash(t=>say(t,'','lose'));
+function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
+function ui(){
+  $('total').textContent=fmt(board.total());
+  $('deal').disabled=busy||board.total()===0;
+  $('undo').disabled=busy||board.total()===0;$('clear').disabled=busy||board.total()===0;
+  $('rebet').disabled=busy||board.total()>0||!board.canRebet();
+}
+function renderRoad(){
+  $('road').innerHTML=road.slice(-120).map(r=>`<i class="${r}">${r}</i>`).join('');
+  $('road').scrollLeft=1e6;
+  for(const k of 'PBT')$('c'+k).textContent=road.filter(r=>r===k).length;
+}
+const wait=ms=>new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:ms));
+
+async function deal(){
+  if(busy||board.total()===0)return;
+  if(board.total()>Casino.chips()){say('チップが足りません','','lose');return}
+  busy=true;board.lock(true);board.commit();ui();
+  document.querySelectorAll('.spot').forEach(s=>s.classList.remove('hit'));
+  $('pBox').classList.remove('won');$('bBox').classList.remove('won');
+  const P=[],B=[];$('pHand').innerHTML='';$('bHand').innerHTML='';$('pTot').textContent='';$('bTot').textContent='';
+  say('カードを配っています…');
+  const put=async(h,el,totEl,side)=>{const c=draw();h.push(c);el.insertAdjacentHTML('beforeend',cardHTML(c,side));totEl.textContent=tot(h);await wait(450)};
+  await put(P,$('pHand'),$('pTot'));await put(B,$('bHand'),$('bTot'));
+  await put(P,$('pHand'),$('pTot'));await put(B,$('bHand'),$('bTot'));
+  let p=tot(P),b=tot(B);
+  if(p<8&&b<8){
+    let p3=null;
+    if(p<=5){await put(P,$('pHand'),$('pTot'),true);p3=pt(P[2]);p=tot(P)}
+    let bd;
+    if(p3===null)bd=b<=5;
+    else bd=b<=2||(b===3&&p3!==8)||(b===4&&p3>=2&&p3<=7)||(b===5&&p3>=4&&p3<=7)||(b===6&&p3>=6&&p3<=7);
+    if(bd){await put(B,$('bHand'),$('bTot'),true);b=tot(B)}
+  }
+  const res=p>b?'P':b>p?'B':'T';
+  const ppair=rank(P[0])===rank(P[1]),bpair=rank(B[0])===rank(B[1]);
+  const bets=board.bets;let net=0;
+  for(const[k,v]of Object.entries(bets)){
+    if(k==='p')net+=res==='P'?v:res==='T'?0:-v;
+    else if(k==='b')net+=res==='B'?Math.floor(v*0.95):res==='T'?0:-v;
+    else if(k==='t')net+=res==='T'?v*8:-v;
+    else if(k==='pp')net+=ppair?v*11:-v;
+    else if(k==='bp')net+=bpair?v*11:-v;
+  }
+  Casino.add(net);
+  const hit={P:'p',B:'b',T:'t'}[res];
+  document.querySelector(`[data-bet="${hit}"]`).classList.add('hit');
+  if(ppair)document.querySelector('[data-bet="pp"]').classList.add('hit');
+  if(bpair)document.querySelector('[data-bet="bp"]').classList.add('hit');
+  if(res==='P')$('pBox').classList.add('won');else if(res==='B')$('bBox').classList.add('won');
+  road.push(res);road=road.slice(-120);Casino.ls.set('bac-road',road);renderRoad();
+  const head={P:'プレイヤーの勝ち',B:'バンカーの勝ち',T:'タイ（引き分け）'}[res];
+  say(`${head}　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,`プレイヤー ${p} ・ バンカー ${b}${ppair?' ・ Pペア':''}${bpair?' ・ Bペア':''}`,net>0?'win':net<0?'lose':'');
+  board.clear();busy=false;board.lock(false);ui();
+}
+$('deal').onclick=deal;$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();deal()}});
+Casino.initPage({onReset:()=>{board.render();ui()}});
+Casino.onChips(ui);
+newShoe();renderRoad();board.render();ui();
+}
+</script>
+</body>
+</html>

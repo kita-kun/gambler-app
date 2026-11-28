@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シックボー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/casino.css">
+<style>
+/* VOICE: 3つのサイコロを振る、にぎやかなマカオの大小台。
+   IDEA: ガラスのドームの中で跳ねる3つのサイコロと、マス目の大きな賭け盤。
+   PICTURE: 象牙のサイコロ3つ（1と4の目は赤）。
+   COLOUR and TYPE: フェルトの緑、真鍮の線、象牙と赤。
+   LAYOUT: 上にサイコロと結果、下に賭け盤を段ごとに。 */
+.dome{display:flex;justify-content:center;gap:clamp(12px,3vw,26px);padding:18px;border-radius:999px;background:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.14),rgba(0,0,0,.25) 70%);border:2px solid var(--line);width:min(100%,460px);margin:0 auto}
+.die{--s:clamp(62px,14vw,92px);width:var(--s);height:var(--s);border-radius:18%;background:linear-gradient(145deg,#fffdf6,#e7e0cc);box-shadow:0 8px 16px rgba(0,0,0,.4),inset 0 -3px 0 rgba(0,0,0,.08);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--s)*.14);gap:calc(var(--s)*.03)}
+.die i{border-radius:50%;background:#1b1b1f;width:78%;height:78%;place-self:center}
+.die.red i{background:#c8202f}
+.die.roll{animation:shake .12s linear infinite}
+@keyframes shake{0%{transform:rotate(-8deg) translateY(-3px)}50%{transform:rotate(7deg) translateY(2px)}100%{transform:rotate(-8deg) translateY(-3px)}}
+.sum{text-align:center;color:var(--muted);font-size:14px;margin-top:-4px}
+.sum b{font:900 26px "Playfair Display",serif;color:var(--ink);margin:0 4px}
+.sec{display:flex;flex-direction:column;gap:6px}
+.sec h2{margin:0;font-size:14px;color:var(--muted);font-weight:700}
+.grid{display:grid;gap:4px}
+.g5{grid-template-columns:1.4fr 1fr 1.2fr 1fr 1.4fr}.g6{grid-template-columns:repeat(6,minmax(0,1fr))}.g7{grid-template-columns:repeat(7,minmax(0,1fr))}.g15{grid-template-columns:repeat(15,minmax(0,1fr))}
+.spot{border-radius:8px;min-height:52px;font-size:15px}
+.spot b{font:900 22px "Playfair Display",serif}
+.big b,.small b{font:900 28px "Zen Kaku Gothic New",sans-serif}
+.minis{display:flex;gap:2px;justify-content:center;flex-wrap:wrap}
+.mini{--s:16px;width:var(--s);height:var(--s);border-radius:3px;background:#fbf8ef;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:2px}
+.mini i{border-radius:50%;background:#1b1b1f;width:100%;height:100%}
+.mini.red i{background:#c8202f}
+.g15 .minis{flex-direction:column;align-items:center}
+@media(max-width:700px){.g15{grid-template-columns:repeat(5,minmax(0,1fr))}.g7{grid-template-columns:repeat(7,minmax(0,1fr))}.spot b{font-size:18px}.g5{grid-template-columns:repeat(6,minmax(0,1fr))}.g5 .small,.g5 .big{grid-column:span 3;order:-1}.g5 .spot:not(.small):not(.big){grid-column:span 2}.g15 .minis{flex-direction:row}}
+@media(max-width:380px){.g6{grid-template-columns:repeat(3,minmax(0,1fr))}.mini{--s:13px}}
+</style>
+</head>
+<body>
+<main class="table">
+  <header>
+    <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Sic Bo</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
+    <div class="bank"><span>チップ</span><b data-chips>1,000</b><span>賭け</span><b id="total">0</b></div>
+  </header>
+
+  <div class="dome" id="dome"></div>
+  <div class="sum" id="sumLine">合計 <b id="sum">–</b></div>
+  <div class="msg" aria-live="polite"><p id="msg">チップを選んで、盤に置いてください<small>まずは「大」か「小」がおすすめ</small></p></div>
+
+  <section class="sec"><h2>大小・奇数偶数（ゾロ目は負け）</h2><div class="grid g5" id="r1"></div></section>
+  <section class="sec"><h2>合計の数</h2><div class="grid g7" id="r2"></div></section>
+  <section class="sec"><h2>ゾロ目（2つ・3つ同じ目）</h2><div class="grid g6" id="r3"></div><div class="grid g6" id="r3b"></div></section>
+  <section class="sec"><h2>2つの目の組み合わせ（5倍）</h2><div class="grid g15" id="r4"></div></section>
+  <section class="sec"><h2>1つの目（出た個数ぶん 1〜3倍）</h2><div class="grid g6" id="r5"></div></section>
+
+  <div class="dock">
+    <div class="chips" id="chips"></div>
+    <div class="controls">
+      <button class="btn" id="undo">1つ戻す</button>
+      <button class="btn" id="clear">クリア</button>
+      <button class="btn" id="rebet">同じ賭け</button>
+      <button class="btn main" id="roll">振る<small>Enter</small></button>
+    </div>
+    <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
+  </div>
+</main>
+
+<div class="overlay hidden" id="rules" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="panel">
+    <button class="x" id="rulesClose" aria-label="閉じる">×</button>
+    <h2 id="rt">シックボーのルール</h2>
+    <h3>目的</h3>
+    <p>3つのサイコロを振り、出る目を予想します。中国生まれのゲームで「大小（タイサイ）」とも呼ばれます。</p>
+    <h3>配当（賭け金に対して）</h3>
+    <table>
+      <tr><td>小（合計4〜10）／大（合計11〜17）</td><td>1倍</td></tr>
+      <tr><td>奇数／偶数（合計）</td><td>1倍</td></tr>
+      <tr><td>合計 4 か 17</td><td>50倍</td></tr><tr><td>合計 5 か 16</td><td>18倍</td></tr><tr><td>合計 6 か 15</td><td>14倍</td></tr><tr><td>合計 7 か 14</td><td>12倍</td></tr><tr><td>合計 8 か 13</td><td>8倍</td></tr><tr><td>合計 9〜12</td><td>6倍</td></tr>
+      <tr><td>どれかのゾロ目（3つ同じ）</td><td>24倍</td></tr><tr><td>指定のゾロ目（例：3つとも5）</td><td>150倍</td></tr><tr><td>指定のダブル（例：5が2つ以上）</td><td>8倍</td></tr>
+      <tr><td>2つの目の組み合わせ（例：2と5が出る）</td><td>5倍</td></tr>
+      <tr><td>1つの目：1個出る／2個／3個</td><td>1／2／3倍</td></tr>
+    </table>
+    <p>大・小・奇数・偶数は、3つ同じ目（ゾロ目）が出ると負けになります。</p>
+  </div>
+</div>
+
+<script src="assets/casino.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const {fmt,esc}=Casino;
+const PIPS={1:[5],2:[3,7],3:[3,5,7],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
+const face=(n,cls)=>`<div class="${cls}${n===1||n===4?' red':''}">${Array.from({length:9},(_,i)=>PIPS[n].includes(i+1)?`<i style="grid-area:${Math.floor(i/3)+1}/${i%3+1}"></i>`:'').join('')}</div>`;
+const minis=(...ns)=>`<span class="minis">${ns.map(n=>face(n,'mini')).join('')}</span>`;
+const SUMPAY={4:50,17:50,5:18,16:18,6:14,15:14,7:12,14:12,8:8,13:8,9:6,12:6,10:6,11:6};
+
+$('r1').innerHTML=`<button class="spot small" data-bet="small"><b>小</b><small>4〜10 ・ 1倍</small></button><button class="spot" data-bet="odd">奇数<small>1倍</small></button><button class="spot" data-bet="any3">ゾロ目<small>どれでも 24倍</small></button><button class="spot" data-bet="even">偶数<small>1倍</small></button><button class="spot big" data-bet="big"><b>大</b><small>11〜17 ・ 1倍</small></button>`;
+$('r2').innerHTML=Array.from({length:14},(_,i)=>i+4).map(n=>`<button class="spot" data-bet="s${n}"><b>${n}</b><small>${SUMPAY[n]}倍</small></button>`).join('');
+$('r3').innerHTML=[1,2,3,4,5,6].map(n=>`<button class="spot" data-bet="d${n}">${minis(n,n)}<small>8倍</small></button>`).join('');
+$('r3b').innerHTML=[1,2,3,4,5,6].map(n=>`<button class="spot" data-bet="t${n}">${minis(n,n,n)}<small>150倍</small></button>`).join('');
+{let h='';for(let a=1;a<=6;a++)for(let b=a+1;b<=6;b++)h+=`<button class="spot" data-bet="c${a}${b}" aria-label="${a}と${b}">${minis(a,b)}</button>`;$('r4').innerHTML=h}
+$('r5').innerHTML=[1,2,3,4,5,6].map(n=>`<button class="spot" data-bet="n${n}">${minis(n)}<small>1〜3倍</small></button>`).join('');
+
+let dice=[1,2,3],busy=false,timer=null;
+const paintDice=(roll)=>{$('dome').innerHTML=dice.map(n=>face(n,'die'+(roll?' roll':''))).join('')};
+
+function mult(id,d){
+  const s=d[0]+d[1]+d[2],trip=d[0]===d[1]&&d[1]===d[2],cnt=n=>d.filter(x=>x===n).length;
+  if(id==='small')return !trip&&s<=10?1:-1;
+  if(id==='big')return !trip&&s>=11?1:-1;
+  if(id==='odd')return !trip&&s%2===1?1:-1;
+  if(id==='even')return !trip&&s%2===0?1:-1;
+  if(id==='any3')return trip?24:-1;
+  const k=id[0],v=id.slice(1);
+  if(k==='s')return s===+v?SUMPAY[+v]:-1;
+  if(k==='t')return trip&&d[0]===+v?150:-1;
+  if(k==='d')return cnt(+v)>=2?8:-1;
+  if(k==='c')return cnt(+v[0])>=1&&cnt(+v[1])>=1?5:-1;
+  if(k==='n'){const c=cnt(+v);return c?c:-1}
+  return -1;
+}
+function hits(d){return [...document.querySelectorAll('[data-bet]')].filter(el=>mult(el.dataset.bet,d)>0)}
+
+const board=Casino.Board({chipsEl:$('chips'),onChange:ui});
+board.onFlash(t=>say(t,'','lose'));
+function say(t,sub='',cls=''){const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
+function ui(){
+  $('total').textContent=fmt(board.total());
+  const none=board.total()===0;
+  $('roll').disabled=busy||none;$('undo').disabled=busy||none;$('clear').disabled=busy||none;
+  $('rebet').disabled=busy||!none||!board.canRebet();
+}
+const r6=()=>{const a=new Uint32Array(1);if(crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*2**32;return a[0]%6+1};
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function roll(){
+  if(busy||board.total()===0)return;
+  if(board.total()>Casino.chips()){say('チップが足りません','','lose');return}
+  busy=true;board.lock(true);board.commit();ui();
+  document.querySelectorAll('.spot.hit').forEach(s=>s.classList.remove('hit'));
+  say('サイコロを振っています…');$('sum').textContent='–';
+  const final=[r6(),r6(),r6()];
+  if(reduce()){dice=final;finish();return}
+  let t=0;timer=setInterval(()=>{dice=[r6(),r6(),r6()];paintDice(true);if((t+=90)>=1300){clearInterval(timer);dice=final;finish()}},90);
+}
+function finish(){
+  paintDice(false);
+  const d=dice,s=d[0]+d[1]+d[2],trip=d[0]===d[1]&&d[1]===d[2];
+  $('sum').textContent=s;
+  let net=0,won=0;
+  for(const[id,v]of Object.entries(board.bets)){const m=mult(id,d);if(m>0){net+=v*m;won++}else net-=v}
+  Casino.add(net);
+  hits(d).forEach(el=>el.classList.add('hit'));
+  const kind=trip?'ゾロ目！':s<=10?'小':'大';
+  say(`${d.join('・')}　合計${s}（${kind}）　${net>0?'+':net<0?'−':'±'}${fmt(Math.abs(net))}`,won?`当たり ${won}か所`:'当たりはありませんでした',net>0?'win':net<0?'lose':'');
+  board.clear();busy=false;board.lock(false);ui();
+}
+$('roll').onclick=roll;$('undo').onclick=()=>board.undo();$('clear').onclick=()=>board.clear();$('rebet').onclick=()=>board.rebet();
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!Casino.rulesOpen()&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();roll()}});
+Casino.initPage({onReset:()=>{board.render();ui()}});Casino.onChips(ui);
+paintDice(false);board.render();ui();
+}
+</script>
+</body>
+</html>

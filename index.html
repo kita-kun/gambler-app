@@ -3,519 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ブラックジャック</title>
-<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<title>Gambler カジノ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/casino.css">
 <style>
-/* VOICE: 夜のカジノのテーブル。落ち着いていて、少しだけ華やか。
-   IDEA: 緑のフェルト張りのブラックジャック台。部屋ではみんなで同じ台を囲む。
-   PICTURE: 台全体が画面。カード・チップ・真鍮の弧。
-   COLOUR and TYPE: 深い緑のフェルト、象牙色のカード、真鍮色。Playfair Display + Zen Kaku Gothic New。
-   LAYOUT: 上にディーラー、中央に結果、下に席と操作。スマホでは操作を画面下に固定。 */
-:root{color-scheme:light dark;--bg:light-dark(#0f3a2a,#071c14);--felt:light-dark(#17573e,#0f3b2a);--felt2:light-dark(#0f4430,#092a1d);--ink:#f3efe2;--brass:#d9b25f;--card:#fbf8ef;--red:#c0392b;--black:#1b1b1f;--muted:#b9cbbf}
-:root[data-theme=light]{color-scheme:light;--bg:#0f3a2a;--felt:#17573e;--felt2:#0f4430}
-:root[data-theme=dark]{color-scheme:dark;--bg:#071c14;--felt:#0f3b2a;--felt2:#092a1d}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-.table{max-width:1000px;margin:0 auto;padding:clamp(14px,3vw,30px) max(4vw,14px) 0;background:radial-gradient(ellipse at 50% 30%,var(--felt) 0%,var(--felt2) 75%);min-height:100vh;display:flex;flex-direction:column;gap:12px}
-header{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:12px}
-h1{font:900 clamp(28px,5vw,40px)/1.05 "Playfair Display",serif;margin:0;color:var(--brass)}
-.bank{display:flex;gap:6px 16px;align-items:baseline;flex-wrap:wrap}
-.bank span{color:var(--muted);font-size:14px}
-.bank b{font:700 20px "Playfair Display",serif;white-space:nowrap}
-.bank .who{font:700 16px "Zen Kaku Gothic New",sans-serif;color:var(--ink)}
-.roombar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
-.pill{background:rgba(0,0,0,.28);border-radius:999px;padding:4px 12px;white-space:nowrap;color:var(--ink)}
-.pill.me{outline:1.5px solid var(--brass)}
-.pill em{font-style:normal;color:var(--brass);font-size:12px;margin-left:4px}
-.arc{border:2px solid color-mix(in srgb,var(--brass) 55%,transparent);border-radius:50% 50% 0 0/40px 40px 0 0;border-bottom:0;padding:9px 8px 0;text-align:center;color:color-mix(in srgb,var(--brass) 80%,var(--ink));font-size:13px}
-.seat{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:14px}
-.seat.turn{background:rgba(217,178,95,.14);box-shadow:inset 0 0 0 2px var(--brass)}
-.seat.mine .label b{color:var(--brass)}
-.label{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--muted);flex-wrap:wrap;justify-content:center;text-align:center}
-.label b{color:var(--ink);overflow-wrap:anywhere}
-.score{background:rgba(0,0,0,.35);color:var(--ink);border-radius:999px;padding:1px 11px;font-weight:700;font-size:15px;min-width:42px;text-align:center;white-space:nowrap}
-.tag{font-size:13px;color:var(--muted);white-space:nowrap}
-.tag.win{color:#f7d774;font-weight:700}.tag.lose{color:#f2a49b;font-weight:700}
-.seats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
-.seats.solo{grid-template-columns:minmax(0,1fr)}
-.hand{display:flex;justify-content:center;min-height:142px;padding:4px}
-.card{width:96px;height:136px;border-radius:9px;background:var(--card);color:var(--black);box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.08);position:relative;margin-left:-34px;flex:none;font-family:"Playfair Display",serif}
-.card.new{animation:deal .32s ease-out both}
-.card:first-child{margin-left:0}
-.card.r{color:var(--red)}
-.card .c{position:absolute;font-weight:700;line-height:1;text-align:center;font-size:20px}
-.card .tl{top:7px;left:8px}.card .br{bottom:7px;right:8px;transform:rotate(180deg)}
-.card .c i{display:block;font-style:normal;font-size:17px;margin-top:2px}
-.card .mid{position:absolute;inset:0;display:grid;place-items:center;font-size:46px}
-.card.back{background:repeating-linear-gradient(45deg,#7a1f2b 0 6px,#8f2a36 6px 12px);border:5px solid var(--card)}
-.card.back::after{content:"";position:absolute;inset:6px;border:1.5px solid rgba(217,178,95,.7);border-radius:4px}
-.sm .hand,.hand.sm{min-height:98px}
-.sm .card{width:66px;height:94px;margin-left:-24px;border-radius:7px}
-.sm .card .c{font-size:14px}.sm .card .c i{font-size:12px}.sm .card .mid{font-size:30px}
-@keyframes deal{from{opacity:0;transform:translateY(-40px) rotate(-6deg)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.card.new{animation:none}}
-.msg{min-height:56px;display:grid;place-items:center;text-align:center}
-.msg p{margin:0;font:700 clamp(19px,3.2vw,27px)/1.25 "Zen Kaku Gothic New",sans-serif;text-wrap:balance}
-.msg small{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-top:4px}
-.msg .win{color:#f7d774}.msg .lose{color:#f2a49b}
-.dock{position:sticky;bottom:0;margin:auto calc(-1*max(4vw,14px)) 0;padding:12px max(4vw,14px) 14px;background:linear-gradient(to bottom,transparent,var(--felt2) 22%);display:flex;flex-direction:column;align-items:center;gap:10px;z-index:3}
-.bet{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted)}
-.bet b{font:700 24px "Playfair Display",serif;color:var(--ink);white-space:nowrap}
-.chips{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.chip{width:58px;height:58px;border-radius:50%;border:0;cursor:pointer;font:900 15px "Playfair Display",serif;color:#fff;position:relative;box-shadow:0 4px 0 rgba(0,0,0,.35),0 6px 10px rgba(0,0,0,.3);background:var(--c);transition:transform .1s}
-.chip::before{content:"";position:absolute;inset:5px;border-radius:50%;border:3px dashed rgba(255,255,255,.75)}
-.chip:hover:not(:disabled){transform:translateY(-3px)}
-.chip:disabled{opacity:.35;cursor:not-allowed}
-.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.btn{min-height:48px;min-width:110px;padding:0 18px;border-radius:12px;border:2px solid var(--brass);background:transparent;color:var(--ink);font:700 16px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
-.btn.main{background:var(--brass);color:#1c1405}
-.btn.mini{min-width:0;min-height:40px;padding:0 12px;font-size:14px}
-.btn:hover:not(:disabled){filter:brightness(1.12)}
-.btn:disabled{opacity:.35;cursor:not-allowed}
-.btn small{font-weight:500;opacity:.7;margin-left:6px;font-size:12px}
-button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.hidden{display:none!important}
-footer{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-size:13px;color:var(--muted);width:100%}
-footer button{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;cursor:pointer;min-height:36px;padding:0}
-.overlay{position:fixed;inset:0;background:rgba(3,14,9,.72);display:grid;place-items:center;z-index:20;padding:16px;overflow:auto}
-.panel{background:var(--felt2);border:2px solid var(--brass);border-radius:18px;width:100%;max-width:460px;padding:clamp(20px,4vw,30px);box-shadow:0 20px 60px rgba(0,0,0,.5);max-height:calc(100vh - 32px);overflow:auto}
-.panel h2{font:900 30px/1.1 "Playfair Display",serif;color:var(--brass);margin:0 0 4px}
-.panel h3{font-size:17px;margin:18px 0 6px;color:var(--brass)}
-.panel p,.panel li{color:var(--ink);font-size:15px}
-.panel ul{padding-left:1.2em;margin:6px 0}
-.panel .sub{color:var(--muted);margin:0 0 16px}
-.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}
-.field span{font-size:14px;color:var(--muted)}
-.field input{font:16px "Zen Kaku Gothic New",sans-serif;min-height:48px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--brass) 60%,transparent);background:rgba(0,0,0,.3);color:var(--ink);padding:0 14px;width:100%}
-.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:18px 0 4px}
-.or::before,.or::after{content:"";flex:1;height:1px;background:color-mix(in srgb,var(--brass) 40%,transparent)}
-.panel .btn{width:100%}
-.err{color:#f2a49b;font-size:14px;min-height:1.4em;margin:6px 0 0}
-.note{font-size:13px!important;color:var(--muted)!important;margin-top:14px}
-.x{float:right;background:none;border:0;color:var(--ink);font-size:28px;line-height:1;cursor:pointer;min-width:44px;min-height:44px;margin:-10px -10px 0 0}
-@media(max-width:600px){.card{width:70px;height:100px;margin-left:-26px;border-radius:7px}.card .c{font-size:15px}.card .c i{font-size:13px}.card .mid{font-size:32px}.hand{min-height:106px}.chip{width:50px;height:50px;font-size:13px}.btn{min-width:88px;padding:0 12px}.btn small{display:none}.dock{gap:8px;padding-top:8px}.arc{font-size:12px}}
+/* VOICE: 夜のカジノの入口。5つの台が並ぶフロア案内。
+   IDEA: 各ゲームの台を上から見た小さな絵のカード。
+   PICTURE: 5枚のカード、それぞれの台のミニチュア。
+   COLOUR and TYPE: 緑のフェルト、真鍮、象牙。Playfair Display + Zen Kaku Gothic New。
+   LAYOUT: 上に名前と残高、下に台のグリッド。スマホでは1〜2列。 */
+.hero{display:flex;justify-content:space-between;align-items:end;gap:12px 24px;flex-wrap:wrap}
+.hero h1{font-size:clamp(40px,8vw,64px)}
+.hero p{margin:6px 0 0;color:var(--muted);max-width:36em}
+.wallet{background:rgba(0,0,0,.28);border:1.5px solid var(--line);border-radius:16px;padding:12px 18px;display:flex;flex-direction:column;align-items:flex-end}
+.wallet span{font-size:13px;color:var(--muted)}
+.wallet b{font:900 34px/1.1 "Playfair Display",serif;color:var(--brass);white-space:nowrap}
+.games{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));padding-bottom:28px}
+.game{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:rgba(0,0,0,.22);border:1.5px solid var(--line);color:var(--ink);text-decoration:none;transition:transform .15s,border-color .15s}
+.game:hover{transform:translateY(-3px);border-color:var(--brass)}
+.game svg{display:block;width:100%;height:auto;aspect-ratio:16/9;background:radial-gradient(ellipse at 50% 40%,#1d6a4b,#0c3a28)}
+.game div{padding:14px 18px 18px}
+.game h2{margin:0;font:900 26px/1.1 "Playfair Display",serif;color:var(--brass)}
+.game h2 small{font:700 15px "Zen Kaku Gothic New",sans-serif;color:var(--ink);margin-left:8px}
+.game p{margin:6px 0 0;color:var(--muted);font-size:15px}
+.tag{display:inline-block;margin-top:8px;font-size:12px;border:1px solid var(--brass);color:var(--brass);border-radius:999px;padding:1px 10px}
+footer{padding-bottom:20px}
 </style>
 </head>
 <body>
 <main class="table">
-  <header>
-    <div class="brand"><h1>Blackjack</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
-    <div class="bank"><span class="who" id="myName"></span><span>チップ</span><b id="bal">1,000</b><span>勝敗</span><b id="rec">0勝 0敗</b></div>
-  </header>
-  <div class="roombar hidden" id="roomBar"></div>
-
-  <section class="seat" aria-label="ディーラー">
-    <div class="label">ディーラー <span class="score" id="dScore">–</span></div>
-    <div class="hand" id="dHand"></div>
+  <section class="hero">
+    <div><h1>Gambler</h1><p>好きな台を選んで遊べます。チップは遊び用で、本物のお金は使いません。</p></div>
+    <div class="wallet"><span>所持チップ（全ゲーム共通）</span><b data-chips>1,000</b></div>
   </section>
-  <div class="arc">ディーラーは17以上でスタンド ・ ブラックジャックは1.5倍</div>
-  <div class="msg" aria-live="polite"><p id="msg"></p></div>
-  <section class="seats solo" id="seats"></section>
 
-  <div class="dock">
-    <div class="bet" id="betZone">賭け金 <b id="bet">0</b><button class="btn mini" id="clear">クリア</button></div>
-    <div class="chips" id="chips"></div>
-    <div class="controls">
-      <button class="btn main" id="deal">配る<small>Enter</small></button>
-      <button class="btn main" id="ready">準備OK<small>Enter</small></button>
-      <button class="btn main" id="hit">ヒット<small>H</small></button>
-      <button class="btn" id="stand">スタンド<small>S</small></button>
-      <button class="btn" id="double">ダブル<small>D</small></button>
-      <button class="btn main" id="next">次のゲーム<small>Enter</small></button>
-    </div>
-    <footer><span id="modeLine">ひとりで遊んでいます</span><span><button id="leave">メニューに戻る</button> ・ <button id="reset">チップを1,000に戻す</button></span></footer>
-  </div>
+  <section class="games">
+    <a class="game" href="blackjack.html">
+      <svg viewBox="0 0 320 180" aria-hidden="true"><g transform="translate(118 42) rotate(-10)"><rect width="62" height="88" rx="7" fill="#fbf8ef"/><text x="9" y="22" font-family="Playfair Display,serif" font-weight="700" font-size="20" fill="#1b1b1f">A</text><text x="31" y="58" text-anchor="middle" font-size="30" fill="#1b1b1f">♠</text></g><g transform="translate(150 40) rotate(8)"><rect width="62" height="88" rx="7" fill="#fbf8ef"/><text x="9" y="22" font-family="Playfair Display,serif" font-weight="700" font-size="20" fill="#c0392b">K</text><text x="31" y="58" text-anchor="middle" font-size="30" fill="#c0392b">♥</text></g><path d="M40 168 Q160 120 280 168" fill="none" stroke="#d9b25f" stroke-width="2" opacity=".6"/></svg>
+      <div><h2>Blackjack<small>ブラックジャック</small></h2><p>21に近づけてディーラーと勝負。</p><span class="tag">合言葉でみんなと対戦</span></div>
+    </a>
+    <a class="game" href="baccarat.html">
+      <svg viewBox="0 0 320 180" aria-hidden="true"><rect x="30" y="40" width="120" height="100" rx="14" fill="none" stroke="#5b8fd6" stroke-width="3"/><rect x="170" y="40" width="120" height="100" rx="14" fill="none" stroke="#d9584b" stroke-width="3"/><text x="90" y="72" text-anchor="middle" fill="#9fc0ec" font-family="Playfair Display,serif" font-weight="700" font-size="18">PLAYER</text><text x="230" y="72" text-anchor="middle" fill="#f0a39a" font-family="Playfair Display,serif" font-weight="700" font-size="18">BANKER</text><text x="90" y="122" text-anchor="middle" fill="#fbf8ef" font-family="Playfair Display,serif" font-weight="900" font-size="40">8</text><text x="230" y="122" text-anchor="middle" fill="#fbf8ef" font-family="Playfair Display,serif" font-weight="900" font-size="40">6</text></svg>
+      <div><h2>Baccarat<small>バカラ</small></h2><p>プレイヤーとバンカー、9に近いほうを当てる。</p></div>
+    </a>
+    <a class="game" href="roulette.html">
+      <svg viewBox="0 0 320 180" aria-hidden="true"><circle cx="160" cy="90" r="74" fill="#5a3a1a"/><g><polygon points="160.0,20.0 171.8,21.0 167.8,44.7 160.0,44.0" fill="#1f8a4c"/><polygon points="171.8,21.0 183.3,24.0 175.3,46.6 167.8,44.7" fill="#b5332b"/><polygon points="183.3,24.0 194.1,28.9 182.4,49.8 175.3,46.6" fill="#1b1b1f"/><polygon points="194.1,28.9 204.0,35.5 188.9,54.2 182.4,49.8" fill="#b5332b"/><polygon points="204.0,35.5 212.5,43.8 194.5,59.6 188.9,54.2" fill="#1b1b1f"/><polygon points="212.5,43.8 219.6,53.3 199.2,65.9 194.5,59.6" fill="#b5332b"/><polygon points="219.6,53.3 225.0,63.9 202.7,72.8 199.2,65.9" fill="#1b1b1f"/><polygon points="225.0,63.9 228.4,75.3 205.0,80.3 202.7,72.8" fill="#b5332b"/><polygon points="228.4,75.3 229.9,87.0 206.0,88.0 205.0,80.3" fill="#1b1b1f"/><polygon points="229.9,87.0 229.4,98.9 205.6,95.8 206.0,88.0" fill="#b5332b"/><polygon points="229.4,98.9 226.9,110.5 204.0,103.5 205.6,95.8" fill="#1b1b1f"/><polygon points="226.9,110.5 222.5,121.5 201.1,110.7 204.0,103.5" fill="#b5332b"/><polygon points="222.5,121.5 216.3,131.6 197.0,117.4 201.1,110.7" fill="#1b1b1f"/><polygon points="216.3,131.6 208.4,140.5 191.8,123.2 197.0,117.4" fill="#b5332b"/><polygon points="208.4,140.5 199.2,148.0 185.8,128.1 191.8,123.2" fill="#1b1b1f"/><polygon points="199.2,148.0 188.8,153.8 178.9,131.9 185.8,128.1" fill="#b5332b"/><polygon points="188.8,153.8 177.6,157.7 171.6,134.5 178.9,131.9" fill="#1b1b1f"/><polygon points="177.6,157.7 165.9,159.7 163.9,135.8 171.6,134.5" fill="#b5332b"/><polygon points="165.9,159.7 154.1,159.7 156.1,135.8 163.9,135.8" fill="#1b1b1f"/><polygon points="154.1,159.7 142.4,157.7 148.4,134.5 156.1,135.8" fill="#b5332b"/><polygon points="142.4,157.7 131.2,153.8 141.1,131.9 148.4,134.5" fill="#1b1b1f"/><polygon points="131.2,153.8 120.8,148.0 134.2,128.1 141.1,131.9" fill="#b5332b"/><polygon points="120.8,148.0 111.6,140.5 128.2,123.2 134.2,128.1" fill="#1b1b1f"/><polygon points="111.6,140.5 103.7,131.6 123.0,117.4 128.2,123.2" fill="#b5332b"/><polygon points="103.7,131.6 97.5,121.5 118.9,110.7 123.0,117.4" fill="#1b1b1f"/><polygon points="97.5,121.5 93.1,110.5 116.0,103.5 118.9,110.7" fill="#b5332b"/><polygon points="93.1,110.5 90.6,98.9 114.4,95.8 116.0,103.5" fill="#1b1b1f"/><polygon points="90.6,98.9 90.1,87.0 114.0,88.0 114.4,95.8" fill="#b5332b"/><polygon points="90.1,87.0 91.6,75.3 115.0,80.3 114.0,88.0" fill="#1b1b1f"/><polygon points="91.6,75.3 95.0,63.9 117.3,72.8 115.0,80.3" fill="#b5332b"/><polygon points="95.0,63.9 100.4,53.3 120.8,65.9 117.3,72.8" fill="#1b1b1f"/><polygon points="100.4,53.3 107.5,43.8 125.5,59.6 120.8,65.9" fill="#b5332b"/><polygon points="107.5,43.8 116.0,35.5 131.1,54.2 125.5,59.6" fill="#1b1b1f"/><polygon points="116.0,35.5 125.9,28.9 137.6,49.8 131.1,54.2" fill="#b5332b"/><polygon points="125.9,28.9 136.7,24.0 144.7,46.6 137.6,49.8" fill="#1b1b1f"/><polygon points="136.7,24.0 148.2,21.0 152.2,44.7 144.7,46.6" fill="#b5332b"/><polygon points="148.2,21.0 160.0,20.0 160.0,44.0 152.2,44.7" fill="#1b1b1f"/></g><circle cx="160" cy="90" r="40" fill="#2b1a0b" stroke="#d9b25f" stroke-width="3"/><circle cx="160" cy="90" r="8" fill="#d9b25f"/><circle cx="160" cy="30" r="6" fill="#fff"/></svg>
+      <div><h2>Roulette<small>ルーレット</small></h2><p>玉が止まる数字や色を予想する。</p></div>
+    </a>
+    <a class="game" href="slot.html">
+      <svg viewBox="0 0 320 180" aria-hidden="true"><rect x="50" y="30" width="220" height="120" rx="16" fill="#7a1f2b" stroke="#d9b25f" stroke-width="3"/><g font-family="Playfair Display,serif" font-weight="900" font-size="54" text-anchor="middle" fill="#c0392b"><rect x="66" y="48" width="58" height="84" rx="6" fill="#fbf8ef"/><text x="95" y="108">7</text><rect x="131" y="48" width="58" height="84" rx="6" fill="#fbf8ef"/><text x="160" y="108">7</text><rect x="196" y="48" width="58" height="84" rx="6" fill="#fbf8ef"/><text x="225" y="108">7</text></g><line x1="58" y1="90" x2="262" y2="90" stroke="#d9b25f" stroke-width="2" opacity=".7"/></svg>
+      <div><h2>Slot<small>スロット</small></h2><p>3つのリールをそろえて大当たり。</p></div>
+    </a>
+    <a class="game" href="sicbo.html">
+      <svg viewBox="0 0 320 180" aria-hidden="true"><g fill="#fbf8ef"><rect x="70" y="56" width="56" height="56" rx="10" transform="rotate(-12 98 84)"/><rect x="134" y="70" width="56" height="56" rx="10"/><rect x="198" y="52" width="56" height="56" rx="10" transform="rotate(10 226 80)"/></g><g fill="#c0392b"><circle cx="98" cy="84" r="7"/></g><g fill="#1b1b1f"><circle cx="148" cy="84" r="5"/><circle cx="176" cy="112" r="5"/><circle cx="162" cy="98" r="5"/><circle cx="212" cy="66" r="5"/><circle cx="240" cy="94" r="5"/><circle cx="212" cy="94" r="5"/><circle cx="240" cy="66" r="5"/></g></svg>
+      <div><h2>Sic Bo<small>シックボー</small></h2><p>3つのサイコロの出目を予想する。</p></div>
+    </a>
+  </section>
+  <footer><span>チップがなくなったら、いつでも元に戻せます。</span><button id="reset">チップを1,000に戻す</button></footer>
 </main>
-
-<div class="overlay" id="lobby">
-  <div class="panel">
-    <h2>Blackjack</h2>
-    <p class="sub">ひとりでも、合言葉を決めてみんなでも遊べます。</p>
-    <label class="field"><span>あなたの名前</span><input id="nameIn" maxlength="12" autocomplete="nickname" placeholder="例：たろう"></label>
-    <button class="btn" id="soloBtn">ひとりで遊ぶ</button>
-    <div class="or">みんなで遊ぶ</div>
-    <label class="field"><span>部屋の合言葉（同じ合言葉の人と同じテーブルになります）</span><input id="passIn" type="password" maxlength="40" autocomplete="off" placeholder="4文字以上"></label>
-    <button class="btn main" id="joinBtn">部屋に入る</button>
-    <p class="err" id="err"></p>
-    <p class="note">一緒に遊ぶ人にこのページのURLを送り、同じ合言葉を入れてもらってください。登録やログインは不要です。最初に入った人がホストになり、カードを配ります。</p>
-    <p class="note"><button class="btn mini" id="rulesBtn2" style="width:auto">ルールを見る</button></p>
-  </div>
-</div>
-
-<div class="overlay hidden" id="rules" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
-  <div class="panel">
-    <button class="x" id="rulesClose" aria-label="閉じる">×</button>
-    <h2 id="rulesTitle">ルール</h2>
-    <h3>目的</h3>
-    <p>手札の合計を21に近づけ、ディーラーより大きければ勝ち。21を超えたら「バースト」で負けです。</p>
-    <h3>カードの数え方</h3>
-    <ul><li>2〜10：書かれた数字</li><li>J・Q・K：10</li><li>A：1か11（都合のいいほう）</li></ul>
-    <h3>流れ</h3>
-    <ul><li>チップで賭け金を決める（部屋では「準備OK」を押し、ホストが「配る」）</li><li>自分とディーラーに2枚ずつ。ディーラーの1枚は伏せたまま</li><li><b>ヒット</b>：もう1枚引く</li><li><b>スタンド</b>：ここで止める</li><li><b>ダブル</b>：最初の2枚のときだけ。賭け金を2倍にして1枚だけ引く</li><li>全員が終わったらディーラーが17以上になるまで引く</li></ul>
-    <h3>配当</h3>
-    <ul><li>勝ち：賭け金と同じ額をもらう</li><li>ブラックジャック（最初の2枚でAと10点札）：1.5倍</li><li>引き分け：賭け金は戻る</li><li>負け・バースト：賭け金を失う</li></ul>
-    <h3>部屋での対戦</h3>
-    <ul><li>みんなそれぞれディーラーと勝負し、チップの多さを競います</li><li>自分の番は枠が光ります。45秒操作がないと自動でスタンド</li><li>ラウンド終了の15秒後に次のゲームへ進みます</li><li>途中で入った人は次のゲームから参加します</li></ul>
-    <h3>キー操作（PC）</h3>
-    <p>H：ヒット　S：スタンド　D：ダブル　Enter：配る・準備OK・次へ</p>
-  </div>
-</div>
-
-<script>
-{
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>(+n||0).toLocaleString('ja-JP');
-const SYM={s:'♠',h:'♥',d:'♦',c:'♣'};
-const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
-const CHIPS=[[10,'#3d6fb6'],[50,'#b5332b'],[100,'#222'],[500,'#7b3fa0']];
-const START=1000,TURN_MS=45000,NEXT_MS=15000;
-const CARD_RE=/^(10|[2-9AJQK])[shdc]$/;
-const ls={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-
-let mode='lobby',R=null,roomKey='',peers=[],myPid='me',G=null,lastSeen=null,hosting=false,seen={},wasMyTurn=false;
-const me={name:ls.get('bj-name')||'',chips:START,wins:0,losses:0,bet:0,ready:'',act:null,actN:0,joined:null,applied:''};
-
-/* ---------- カード ---------- */
-let deck=[];
-function shuffle(){deck=[];for(let d=0;d<6;d++)for(const s of 'shdc')for(const r of RANKS)deck.push(r+s);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}
-const drawC=()=>{if(deck.length<40)shuffle();return deck.pop()};
-function value(cards){let t=0,a=0;for(const c of cards){if(!CARD_RE.test(c))continue;const r=c.slice(0,-1);if(r==='A'){t+=11;a++}else if('JQK'.includes(r))t+=10;else t+=+r}while(t>21&&a){t-=10;a--}return{t,soft:a>0}}
-const isBJ=c=>c.length===2&&value(c).t===21;
-
-/* ---------- ゲーム進行（ホストだけが動かす） ---------- */
-const newGame=round=>({id:Math.random().toString(36).slice(2,8),phase:'bet',round,dealer:[],hands:{},order:[],turn:null,turnAt:0,doneAt:0,handled:{}});
-const peerById=pid=>peers.find(p=>p.peer===pid);
-const chipsOf=pid=>pid===myPid?me.chips:(+peerById(pid)?.presence?.chips||0);
-const actNOf=pid=>pid===myPid?me.actN:(+peerById(pid)?.presence?.act?.n||0);
-
-function startRound(parts){
-  if(!parts.length)return;
-  Object.assign(G,{phase:'play',dealer:[],hands:{},order:parts.map(p=>p.pid),handled:{},turn:null});
-  for(const p of parts)G.hands[p.pid]={n:p.name,c:[],b:p.bet,s:'play',net:0,res:''};
-  for(let k=0;k<2;k++){for(const p of parts)G.hands[p.pid].c.push(drawC());G.dealer.push(drawC())}
-  for(const p of parts)if(isBJ(G.hands[p.pid].c))G.hands[p.pid].s='bj';
-  if(isBJ(G.dealer))finishRound();else nextTurn();
-  publish();
-}
-function nextTurn(){
-  const pid=G.order.find(id=>G.hands[id].s==='play');
-  if(!pid){dealerPlay();return}
-  if(G.turn!==pid){G.turn=pid;G.handled[pid]=actNOf(pid)}
-  G.turnAt=Date.now();
-}
-function act(pid,t){
-  if(!G||G.phase!=='play'||G.turn!==pid)return;
-  const h=G.hands[pid];
-  if(t==='hit'){h.c.push(drawC());const v=value(h.c).t;if(v>21)h.s='bust';else if(v===21)h.s='stand'}
-  else if(t==='stand')h.s='stand';
-  else if(t==='double'){if(h.c.length!==2||chipsOf(pid)<h.b*2)return;h.b*=2;h.c.push(drawC());h.s=value(h.c).t>21?'bust':'stand'}
-  else return;
-  nextTurn();publish();
-}
-function dealerPlay(){
-  G.turn=null;
-  if(G.order.some(id=>G.hands[id].s==='stand'))while(value(G.dealer).t<17)G.dealer.push(drawC());
-  finishRound();
-}
-function finishRound(){
-  const dv=value(G.dealer).t,dbj=isBJ(G.dealer);
-  for(const id of G.order){
-    const h=G.hands[id],pv=value(h.c).t;
-    if(dbj){[h.net,h.res]=h.s==='bj'?[0,'引き分け']:[-h.b,'ディーラーBJ']}
-    else if(h.s==='bj'){h.net=Math.floor(h.b*1.5);h.res='ブラックジャック'}
-    else if(h.s==='bust'){h.net=-h.b;h.res='バースト'}
-    else if(dv>21||pv>dv){h.net=h.b;h.res=dv>21?'勝ち（ディーラーがバースト）':'勝ち'}
-    else if(pv<dv){h.net=-h.b;h.res='負け'}
-    else{h.net=0;h.res='引き分け'}
-  }
-  G.phase='done';G.turn=null;G.doneAt=Date.now();
-}
-function nextRound(){if(!G)return;Object.assign(G,{phase:'bet',round:G.round+1,dealer:[],hands:{},order:[],turn:null,handled:{}});publish()}
-function publicGame(g){if(!g)return null;const c=JSON.parse(JSON.stringify(g));if(c.phase==='play'&&c.dealer.length>1)c.dealer=[c.dealer[0],'XX'];return c}
-function publish(){if(mode==='multi'&&R&&hosting)R.presence({game:publicGame(G)}).catch(()=>{});render()}
-
-/* ---------- 部屋 ---------- */
-const players=()=>peers.filter(p=>p.presence&&p.presence.bj===1&&typeof p.presence.joined==='number').slice().sort((a,b)=>a.presence.joined-b.presence.joined||(a.peer<b.peer?-1:1));
-const hostPeer=()=>players()[0]||null;
-const isHost=()=>mode==='solo'||(mode==='multi'&&hostPeer()?.sameTab===true);
-const validGame=g=>g&&typeof g==='object'&&typeof g.id==='string'&&Array.isArray(g.dealer)&&Array.isArray(g.order)&&g.hands&&typeof g.hands==='object';
-function curGame(){
-  if(mode==='solo')return publicGame(G);
-  if(mode!=='multi')return null;
-  if(isHost())return publicGame(G);
-  const g=hostPeer()?.presence?.game;return validGame(g)?g:null;
-}
-function pushMe(){if(mode!=='multi'||!R)return;R.presence({bj:1,name:me.name,joined:me.joined,chips:me.chips,bet:me.bet,ready:me.ready,act:me.act}).catch(()=>{})}
-function save(){ls.set(mode==='solo'?'bj-solo':'bj-room-'+roomKey,{chips:me.chips,wins:me.wins,losses:me.losses,bet:me.bet})}
-function loadChips(key){const s=ls.get(key);me.chips=s?.chips??START;me.wins=s?.wins||0;me.losses=s?.losses||0;me.bet=Math.min(s?.bet||0,me.chips)}
-
-function onRoomChange(){
-  if(mode!=='multi')return;
-  if(isHost()){
-    if(!hosting){hosting=true;G=newGame((lastSeen?.round||0)+1);publish();return}
-    processActs();
-  }else{
-    hosting=false;G=null;
-    const g=hostPeer()?.presence?.game;if(validGame(g))lastSeen=g;
-  }
-  render();
-}
-function processActs(){
-  if(!G||G.phase!=='play'||!G.turn||G.turn===myPid)return;
-  const a=peerById(G.turn)?.presence?.act;
-  if(a&&a.g===G.id&&a.r===G.round&&typeof a.n==='number'&&a.n>(G.handled[G.turn]||0)){G.handled[G.turn]=a.n;act(G.turn,a.t)}
-}
-async function hashPass(p){
-  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bj:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,40)}
-  catch(e){let h=5381;for(const ch of 'bj:'+p)h=((h*33)^ch.codePointAt(0))>>>0;return h.toString(16)}
-}
-/* ---------- 通信（PeerJS：端末どうしを直接つなぐ。合言葉から決まるIDを最初に取った人が中継役） ---------- */
-let connState='';
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function makePeerRoom(key){
-  const HUB='bj-hub-'+key;
-  let peer=null,myId=null,isHub=false,hubConn=null,states={},myState={},handlers=[],closed=false,fireT=0;
-  const conns=new Map();
-  const all=()=>{const a={...states};if(myId)a[myId]=myState;return a};
-  const fire=()=>{if(fireT)return;fireT=setTimeout(()=>{fireT=0;const ps=Object.entries(all()).map(([id,st])=>({peer:id,sameTab:id===myId,isMe:id===myId,presence:st&&typeof st==='object'?st:{}}));handlers.forEach(h=>h({peers:ps}))},0)};
-  const broadcast=()=>{const msg={t:'peers',s:all()};for(const c of conns.values())if(c.open)try{c.send(msg)}catch(e){}};
-  const setConn=s=>{connState=s;render()};
-  function becomeHub(){return new Promise((res,rej)=>{
-    const p=new Peer(HUB);let ok=false;
-    p.on('open',id=>{ok=true;peer=p;myId=id;isHub=true;hubConn=null;states={};conns.clear();res()});
-    p.on('error',e=>{if(!ok){p.destroy();rej(e)}});
-    p.on('disconnected',()=>{if(!closed&&peer===p)setTimeout(()=>{try{p.reconnect()}catch(e){}},1000)});
-    p.on('connection',c=>{
-      c.on('open',()=>{conns.set(c.peer,c);try{c.send({t:'peers',s:all()})}catch(e){}});
-      c.on('data',d=>{if(d&&d.t==='p'&&d.s&&typeof d.s==='object'&&JSON.stringify(d.s).length<8000){states[c.peer]=d.s;mark(c.peer);broadcast();fire()}});
-      const gone=()=>{if(!conns.has(c.peer)&&!states[c.peer])return;conns.delete(c.peer);delete states[c.peer];broadcast();fire()};
-      c.on('close',gone);c.on('error',gone);
-    });
-  })}
-  function becomeClient(){return new Promise((res,rej)=>{
-    const p=new Peer();let ok=false,to=null;
-    const fail=e=>{if(ok)return;clearTimeout(to);p.destroy();rej(e)};
-    p.on('error',e=>{if(!ok)fail(e)});
-    p.on('open',id=>{
-      to=setTimeout(()=>fail(new Error('timeout')),9000);
-      const c=p.connect(HUB,{reliable:true});
-      c.on('open',()=>{ok=true;clearTimeout(to);peer=p;myId=id;isHub=false;hubConn=c;states={};hubSeen=Date.now();c.send({t:'p',s:myState});res()});
-      c.on('data',d=>{if(d&&d.t==='peers'&&d.s&&typeof d.s==='object'){hubSeen=Date.now();const s={...d.s};delete s[myId];states=s;fire()}});
-      const lost=()=>{if(peer===p&&!closed){peer=null;hubConn=null;try{p.destroy()}catch(e){}reconnect()}};
-      c.on('close',lost);c.on('error',lost);
-    });
-  })}
-  async function connect(tries){
-    for(let i=0;!closed&&(tries==null||i<tries);i++){
-      try{await becomeHub();return true}catch(e){if(e&&e.type&&!['unavailable-id','server-error','socket-error','network'].includes(e.type))throw e}
-      if(closed)return false;
-      try{await becomeClient();return true}catch(e){}
-      await sleep(1200+Math.random()*1500);
-    }
-    return false;
-  }
-  async function reconnect(){
-    states={};fire();setConn('ホストとの接続が切れました。つなぎ直しています…');
-    if(await connect(null)){setConn('');if(hubConn)hubConn.send({t:'p',s:myState});fire()}
-  }
-  // 生存確認：3秒ごとに合図。12秒届かなければ切断とみなす
-  const lastSeenAt={};let hubSeen=Date.now();
-  const beat=setInterval(()=>{
-    if(closed){clearInterval(beat);return}
-    const now=Date.now();
-    if(isHub){broadcast();for(const id of Object.keys(states))if(now-(lastSeenAt[id]||now)>12000){conns.get(id)?.close();conns.delete(id);delete states[id];delete lastSeenAt[id];broadcast();fire()}}
-    else if(hubConn&&hubConn.open){try{hubConn.send({t:'p',s:myState})}catch(e){}if(now-hubSeen>12000){const p=peer;peer=null;hubConn=null;try{p&&p.destroy()}catch(e){}reconnect()}}
-  },3000);
-  const mark=(id)=>{lastSeenAt[id]=Date.now()};
-  addEventListener('pagehide',()=>{try{peer&&peer.destroy()}catch(e){}});
-  const api={
-    presence(patch){for(const k in patch){if(patch[k]===null)delete myState[k];else myState[k]=patch[k]}
-      if(isHub)broadcast();else if(hubConn&&hubConn.open)try{hubConn.send({t:'p',s:myState})}catch(e){}
-      fire();return Promise.resolve()},
-    onPeers(h){handlers.push(h);fire();return()=>{handlers=handlers.filter(x=>x!==h)}},
-    leave(){closed=true;connState='';try{peer&&peer.destroy()}catch(e){}return Promise.resolve()}
-  };
-  return connect(5).then(ok=>{if(!ok)throw new Error('fail');return api});
-}
-
-let unsubPeers=null;
-async function joinRoom(){
-  const name=$('nameIn').value.trim(),pass=$('passIn').value;
-  if(!name){$('err').textContent='名前を入れてください';return}
-  if(pass.length<4){$('err').textContent='合言葉は4文字以上にしてください';return}
-  $('err').textContent='部屋に接続しています…';$('joinBtn').disabled=true;
-  try{
-    if(typeof Peer!=='function')throw new Error('nolib');
-    roomKey=await hashPass(pass);
-    R=await makePeerRoom(roomKey);
-  }catch(e){$('err').textContent='部屋に接続できませんでした。インターネット接続を確認して、もう一度お試しください。';$('joinBtn').disabled=false;R=null;return}
-  me.name=name;ls.set('bj-name',name);
-  mode='multi';hosting=false;G=null;lastSeen=null;peers=[];seen={};
-  Object.assign(me,{ready:'',act:null,actN:0,joined:null,applied:''});
-  loadChips('bj-room-'+roomKey);
-  unsubPeers=R.onPeers(ch=>{peers=ch.peers;const mine=peers.find(p=>p.sameTab);if(mine)myPid=mine.peer;onRoomChange()},()=>{});
-  pushMe();
-  setTimeout(()=>{if(mode!=='multi')return;const js=players().filter(p=>!p.sameTab).map(p=>p.presence.joined);me.joined=Math.max(Date.now(),...js.map(j=>j+1));pushMe()},1500);
-  $('lobby').classList.add('hidden');$('joinBtn').disabled=false;$('err').textContent='';
-  render();
-}
-function startSolo(){
-  const name=$('nameIn').value.trim()||'あなた';
-  me.name=name;if($('nameIn').value.trim())ls.set('bj-name',name);
-  mode='solo';myPid='me';hosting=true;seen={};
-  loadChips('bj-solo');me.applied='';
-  G=newGame(1);$('lobby').classList.add('hidden');render();
-}
-function leave(){
-  if(R){try{unsubPeers&&unsubPeers();R.leave()}catch(e){}}
-  R=null;mode='lobby';G=null;hosting=false;peers=[];
-  $('nameIn').value=me.name;$('lobby').classList.remove('hidden');render();
-}
-
-/* ---------- 自分の操作 ---------- */
-function myAct(t){
-  const g=curGame();if(!g||g.phase!=='play'||g.turn!==myPid)return;
-  if(isHost())act(myPid,t);
-  else{me.actN++;me.act={g:g.id,r:g.round,n:me.actN,t};pushMe()}
-}
-function readyKey(g){return g?g.id+':'+g.round:''}
-function deal(){
-  const g=curGame();if(!g||g.phase!=='bet'||!isHost())return;
-  const parts=[];
-  if(me.bet>0&&me.bet<=me.chips)parts.push({pid:myPid,name:me.name,bet:me.bet});
-  if(mode==='multi')for(const p of players()){if(p.sameTab)continue;const s=p.presence;const b=Math.min(+s.bet||0,+s.chips||0);if(s.ready===readyKey(G)&&b>0)parts.push({pid:p.peer,name:String(s.name||'ゲスト').slice(0,12),bet:b})}
-  startRound(parts);
-}
-function toggleReady(){
-  const g=curGame();if(!g||g.phase!=='bet'||isHost()||me.bet<=0)return;
-  me.ready=me.ready===readyKey(g)?'':readyKey(g);pushMe();render();
-}
-function applyResult(g){
-  if(!g||g.phase!=='done')return;
-  const h=g.hands[myPid];const k=g.id+':'+g.round;
-  if(!h||me.applied===k)return;
-  me.applied=k;const net=Math.round(+h.net||0);me.chips=Math.max(0,me.chips+net);
-  if(net>0)me.wins++;else if(net<0)me.losses++;
-  me.bet=Math.min(me.bet,me.chips);me.ready='';save();pushMe();
-}
-
-/* ---------- 描画 ---------- */
-function cardHTML(c,isNew,i){
-  const cls=isNew?' new':'',st=isNew?` style="animation-delay:${i*0.08}s"`:'';
-  if(c==='XX'||!CARD_RE.test(c))return `<div class="card back${cls}"${st} aria-label="伏せ札"></div>`;
-  const r=c.slice(0,-1),s=SYM[c.slice(-1)],red='hd'.includes(c.slice(-1));
-  return `<div class="card${red?' r':''}${cls}"${st} aria-label="${s}${r}"><span class="c tl">${r}<i>${s}</i></span><span class="mid">${s}</span><span class="c br">${r}<i>${s}</i></span></div>`;
-}
-function handHTML(cards,key){
-  const prev=seen[key]||0;seen[key]=cards.length;
-  return cards.map((c,i)=>cardHTML(String(c),i>=prev,i-prev)).join('');
-}
-function scoreText(cards){if(!cards.length)return '–';const v=value(cards);return v.soft&&v.t<21?`${v.t-10} / ${v.t}`:String(v.t)}
-const statusText={play:'考え中',stand:'スタンド',bust:'バースト',bj:'ブラックジャック'};
-
-function render(){
-  const g=curGame();
-  applyResult(g);
-  $('myName').textContent=me.name?me.name+' さん':'';
-  $('bal').textContent=fmt(me.chips);$('rec').textContent=`${me.wins}勝 ${me.losses}敗`;$('bet').textContent=fmt(me.bet);
-  const multi=mode==='multi';
-  // 部屋のメンバー
-  const bar=$('roomBar');bar.classList.toggle('hidden',!multi);
-  if(multi){const ps=players(),h=hostPeer();bar.innerHTML=`<span>部屋のメンバー ${ps.length}人</span>`+ps.map(p=>`<span class="pill${p.sameTab?' me':''}">${esc(String(p.presence.name||'ゲスト').slice(0,12))} ${fmt(p.presence.chips)}${p===h?'<em>ホスト</em>':''}${p.sameTab?'<em>あなた</em>':''}</span>`).join('')}
-  $('modeLine').textContent=multi&&connState?connState:multi?(isHost()?'あなたがホストです':'部屋で対戦中'):'ひとりで遊んでいます';
-  // ディーラー
-  const gk=g?g.id+':'+g.round:'none';
-  const dc=g?g.dealer.map(String):[];
-  $('dHand').innerHTML=handHTML(dc,gk+':dealer');
-  $('dScore').textContent=!dc.length?'–':dc.includes('XX')?String(value([dc[0]]).t):scoreText(dc);
-  // 席
-  const seats=$('seats');seats.classList.toggle('solo',!multi);seats.classList.toggle('sm',multi);
-  if(g&&g.phase!=='bet'){
-    const ids=[...g.order].sort((a,b)=>(b===myPid)-(a===myPid));
-    seats.innerHTML=ids.map(id=>{const h=g.hands[id];if(!h||!Array.isArray(h.c))return '';const mine=id===myPid;
-      const tag=g.phase==='done'?`<span class="tag ${h.net>0?'win':h.net<0?'lose':''}">${esc(h.res)} ${h.net>0?'+':''}${h.net?fmt(h.net):''}</span>`:`<span class="tag">${statusText[h.s]||''}</span>`;
-      return `<div class="seat${mine?' mine':''}${g.turn===id?' turn':''}"><div class="hand">${handHTML(h.c.map(String),gk+':'+id)}</div><div class="label"><b>${esc(mine?'あなた':String(h.n||'ゲスト').slice(0,12))}</b><span class="score">${h.s==='play'?scoreText(h.c.map(String)):value(h.c.map(String)).t}</span><span class="tag">賭け ${fmt(h.b)}</span>${tag}</div></div>`}).join('');
-  }else if(multi){
-    const rk=readyKey(g);
-    seats.innerHTML=players().map(p=>{const s=p.presence,mine=p.sameTab,host=p===hostPeer();const rd=host?'ホスト':s.ready===rk&&rk?'準備OK':'賭け金を選択中';
-      return `<div class="seat${mine?' mine':''}"><div class="label"><b>${esc(mine?'あなた':String(s.name||'ゲスト').slice(0,12))}</b><span class="tag">賭け ${fmt(mine?me.bet:s.bet)}</span><span class="tag${rd==='準備OK'?' win':''}">${rd}</span></div></div>`}).join('');
-  }else seats.innerHTML=`<div class="seat mine"><div class="hand"></div><div class="label"><b>あなた</b><span class="score">–</span></div></div>`;
-  // メッセージ
-  const host=isHost(),myHand=g&&g.hands[myPid],myTurn=!!(g&&g.phase==='play'&&g.turn===myPid);
-  let m='',sub='',cls='';
-  if(multi&&!g){m='部屋に接続しています…';sub='ホストの準備を待っています'}
-  else if(!g){m=''}
-  else if(g.phase==='bet'){
-    if(me.chips<=0){m='チップがなくなりました';sub='下の「チップを1,000に戻す」で再開できます';cls='lose'}
-    else if(!multi){m='チップを置いて「配る」を押してください';sub='手札を21に近づけ、ディーラーより高ければ勝ち'}
-    else if(host){const n=players().filter(p=>!p.sameTab&&p.presence.ready===readyKey(g)).length;m=`準備OK ${n}人`;sub='賭け金を決めて「配る」を押すと、準備OKの人と一緒に始まります'}
-    else if(me.ready===readyKey(g)){m='準備OK！';sub=`ホスト（${String(hostPeer()?.presence?.name||'')}）が配るのを待っています`}
-    else{m='チップを置いて「準備OK」を押してください';sub='全員そろったらホストが配ります'}
-  }else if(g.phase==='play'){
-    if(myTurn){m='あなたの番です';sub='ヒットかスタンドか？（ダブルは賭け金を倍にして1枚だけ）'}
-    else{const t=g.hands[g.turn];m=t?`${String(t.n||'ゲスト').slice(0,12)} さんの番です`:'ディーラーの番です';sub=myHand?`あなたは ${statusText[myHand.s]||''}`:'このゲームは観戦中です。次から参加できます'}
-  }else{
-    if(myHand){m=`${myHand.res} ${myHand.net>0?'+':myHand.net<0?'−':''}${myHand.net?fmt(Math.abs(myHand.net)):''}`;cls=myHand.net>0?'win':myHand.net<0?'lose':''}else m='ラウンド終了';
-    sub=`ディーラー ${value(dc).t}${myHand?` ・ あなた ${value(myHand.c.map(String)).t}`:''}`+(multi?(host?' ・ 15秒後に次のゲームへ':' ・ まもなく次のゲーム'):'');
-  }
-  const p=$('msg');p.className=cls;p.innerHTML=esc(m)+(sub?`<small>${esc(sub)}</small>`:'');
-  if(myTurn&&!wasMyTurn&&multi)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
-  wasMyTurn=myTurn;
-  // 操作
-  const bet=!!(g&&g.phase==='bet');
-  const show=(id,on)=>$(id).classList.toggle('hidden',!on);
-  show('betZone',bet);show('chips',bet);
-  show('deal',bet&&host);show('ready',bet&&!host);
-  show('hit',myTurn);show('stand',myTurn);show('double',myTurn);
-  show('next',!!(g&&g.phase==='done'&&host));
-  const readyCount=multi?players().filter(p=>!p.sameTab&&p.presence.ready===readyKey(g)).length:0;
-  $('deal').disabled=!(me.bet>0||readyCount>0);
-  $('ready').disabled=me.bet<=0;$('ready').firstChild.textContent=me.ready&&me.ready===readyKey(g)?'取り消す':'準備OK';
-  $('double').disabled=!(myHand&&myHand.c.length===2&&me.chips>=myHand.b*2);
-  $('clear').disabled=me.bet===0;
-  document.querySelectorAll('.chip').forEach(b=>b.disabled=me.bet+ +b.dataset.v>me.chips);
-  show('leave',mode!=='lobby');
-}
-
-/* ---------- イベント ---------- */
-$('chips').innerHTML=CHIPS.map(([v,c])=>`<button class="chip" data-v="${v}" style="--c:${c}" aria-label="${v}を賭ける">${v}</button>`).join('');
-$('chips').addEventListener('click',e=>{
-  const b=e.target.closest('.chip');const g=curGame();if(!b||!g||g.phase!=='bet')return;
-  const v=+b.dataset.v;if(me.bet+v>me.chips)return;
-  me.bet+=v;me.ready='';save();pushMe();render();
-});
-$('clear').onclick=()=>{me.bet=0;me.ready='';save();pushMe();render()};
-$('deal').onclick=deal;$('ready').onclick=toggleReady;
-$('hit').onclick=()=>myAct('hit');$('stand').onclick=()=>myAct('stand');$('double').onclick=()=>myAct('double');
-$('next').onclick=()=>{if(isHost()&&G&&G.phase==='done')nextRound()};
-$('reset').onclick=()=>{me.chips=START;me.wins=0;me.losses=0;me.bet=0;me.ready='';save();pushMe();render()};
-$('leave').onclick=leave;
-$('soloBtn').onclick=startSolo;$('joinBtn').onclick=joinRoom;
-$('passIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
-const openRules=()=>{$('rules').classList.remove('hidden');$('rulesClose').focus()};
-const closeRules=()=>$('rules').classList.add('hidden');
-$('rulesBtn').onclick=openRules;$('rulesBtn2').onclick=openRules;$('rulesClose').onclick=closeRules;
-$('rules').addEventListener('click',e=>{if(e.target===$('rules'))closeRules()});
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){closeRules();return}
-  if(/INPUT|TEXTAREA/.test(e.target.tagName)||e.metaKey||e.ctrlKey||mode==='lobby'||!$('rules').classList.contains('hidden'))return;
-  const k=e.key.toLowerCase(),g=curGame();if(!g)return;
-  if(k==='h')myAct('hit');else if(k==='s')myAct('stand');else if(k==='d')myAct('double');
-  else if(k==='enter'){e.preventDefault();if(g.phase==='bet')isHost()?deal():toggleReady();else if(g.phase==='done'&&isHost())nextRound()}
-});
-setInterval(()=>{
-  if(mode!=='multi'||!isHost()||!G)return;
-  const now=Date.now();
-  if(G.phase==='play'&&G.turn){const here=G.turn===myPid||peerById(G.turn);if(!here||now-G.turnAt>TURN_MS)act(G.turn,'stand')}
-  else if(G.phase==='done'&&now-G.doneAt>NEXT_MS)nextRound();
-},1000);
-$('nameIn').value=me.name;
-render();
-}
-</script>
+<script src="assets/casino.js"></script>
+<script>{Casino.initPage()}</script>
 </body>
 </html>
