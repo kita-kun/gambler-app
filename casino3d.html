@@ -27,6 +27,7 @@ body{touch-action:none;-webkit-user-select:none;user-select:none}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:3;pointer-events:none}
 body.seated #cross,body.third #cross{display:none}
 .exch .rate{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;align-items:baseline;margin:0 0 8px}.exch .rate b{color:var(--brass);font-size:17px}
+.seg{display:flex;gap:6px;justify-content:center;margin:2px 0 4px}.seg button{flex:1;max-width:220px;min-height:42px;border-radius:21px;border:1px solid rgba(217,178,95,.5);background:rgba(0,0,0,.25);color:#f5e9cf;font:inherit;font-weight:700}.seg button.on{background:var(--brass);color:#1c1405}.btn.mini.on{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 .exch .bb.on{background:var(--brass);color:#1c1405}
 .ward{position:fixed;left:0;right:0;bottom:0;z-index:8;background:linear-gradient(rgba(9,32,22,.88),rgba(7,26,18,.97));border-top:2px solid var(--brass);border-radius:20px 20px 0 0;padding:10px max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));max-height:46vh;overflow-y:auto;touch-action:pan-y}
 .ward h2{margin:0;font:900 22px "Playfair Display",serif;color:var(--brass)}
@@ -109,7 +110,7 @@ body.warding #cross,body.warding #prompt,body.warding #hint{display:none!importa
     <h3>フロアの案内</h3>
     <ul><li>中央：噴水と記録ボード</li><li>左手前・左奥：ルーレット・シックボー、右手前・右奥：バカラ・ブラックジャック</li><li>奥の壁：スロット5台 ・ 右の壁：バー ・ 右手前：売店 ・ 左の壁：ラウンジと換金所</li></ul>
     <h3>バー</h3>
-    <ul><li>カウンターに近づいて「座る」と、チップでお酒を買えます（ビール50〜シャンパン500）</li><li>バーテンダーが用意して、目の前のグラスに注いでくれます。飲むと少しの間ほろ酔いになり、歩くと視界がゆれます</li></ul>
+    <ul><li>カウンターに近づいて「座る」と、チップでお酒を買えます（ビール50〜シャンパン500）</li><li>バーテンダーが目の前のグラスに注いでくれます。「ひと口飲む」ボタン（PCはスペースキー）で飲み、1杯で3口。飲むほどほろ酔いになり、歩くと視界がゆれます</li><li>「隣の人におごる」で常連客（ケン・ミサキ・ゴロウ）に一杯おごれます。喜んで乾杯してくれて、高めのお酒だとスロット台の調子をこっそり教えてくれることも</li></ul>
     <h3>視点と名前</h3>
     <ul><li>上の「視点」ボタンか V キーで、1人称と3人称（自分のアバターを後ろから見る）を切り替えられます</li><li>「名前」ボタンで名前を設定すると、アバターの頭の上に表示されます</li></ul>
     <h3>着せ替え</h3>

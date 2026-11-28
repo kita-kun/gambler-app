@@ -101,7 +101,7 @@ const C3D=(()=>{
     const ch={g,armL:arms[0],armR:arms[1],head,ry,ph:Math.random()*6,auto:true};chars.push(ch);return ch;
   }
   const chars=[];
-  function animChars(now){for(const c of chars){if(!c.auto)continue;const t=now/1000+c.ph;c.armL.rotation.x=-.35+Math.sin(t*1.3)*.06;c.armR.rotation.x=-.35+Math.sin(t*1.1+1)*.06;c.head.rotation.y=Math.sin(t*.4)*.35;c.g.position.y=Math.sin(t*1.8)*.006}}
+  function animChars(now){for(const c of chars){if(!c.auto)continue;const t=now/1000+c.ph;c.armL.rotation.x=-.35+Math.sin(t*1.3)*.06;c.armR.rotation.x=-.35+Math.sin(t*1.1+1)*.06;c.head.rotation.y=Math.sin(t*.4)*.35;c.g.position.y=(c.y0||0)+Math.sin(t*1.8)*.006}}
 
   /* ---- プレイヤー・操作 ---- */
   const player={pos:new THREE.Vector3(0,1.6,11),yaw:0,pitch:-.05};

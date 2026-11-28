@@ -149,6 +149,7 @@
       }
     });
   });
+  C3D.slotSettings=()=>machines.map(m=>m.st);// バーの常連が教えてくれるヒント用
   addEventListener('keydown',e=>{if(e.code==='Space'&&cur&&C3D.mode==='seated'&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();spin()}});
   Casino.onChips(ui);
 })();
