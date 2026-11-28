@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="assets/casino.css">
 <style>
 /* VOICE: 昔ながらのクラシックなスロット台。にぎやかすぎない。
-   IDEA: えんじ色の筐体に3つのリール窓、真ん中に1本のライン。
+   IDEA: えんじ色の筐体に3つのリール窓、横3・縦3・斜め2の8ライン。
    PICTURE: 大きな筐体そのもの。横に配当表。
    COLOUR and TYPE: えんじと真鍮の筐体、象牙のリール。Playfair Display。
    LAYOUT: PCでは筐体と配当表を横並び、スマホでは縦に。 */
@@ -21,9 +21,13 @@
 .strip{position:absolute;left:0;right:0;top:0;will-change:transform}
 .sym{height:var(--h);display:grid;place-items:center}
 .sym svg{height:72%;width:auto;max-width:90%}
-.line{position:absolute;left:4px;right:4px;top:50%;height:3px;margin-top:-1.5px;background:var(--brass);opacity:.7;pointer-events:none;border-radius:2px}
-.reels.won .line{background:#f7d774;opacity:1;box-shadow:0 0 14px #f7d774;height:5px}
-.reels.won .reel{box-shadow:inset 0 0 0 3px #f7d774}
+.lines{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);pointer-events:none;overflow:visible}
+.lines line{stroke:var(--brass);stroke-width:2;opacity:.45;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.lines line.mid{opacity:.75;stroke-width:3}
+.lines line.on{stroke:#f7d774;opacity:1;stroke-width:5;filter:drop-shadow(0 0 6px #f7d774)}
+.sym.hit{background:radial-gradient(circle,rgba(247,215,116,.65),rgba(247,215,116,.15) 70%)}
+.linekey{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;font-size:13px;color:#f3d9dc;margin-top:8px;min-height:20px}
+.linekey b{color:#f7d774}
 .betrow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;flex-wrap:wrap}
 .betrow span{color:#f3d9dc;font-size:14px}
 .bb{min-width:58px;min-height:44px;border-radius:10px;border:2px solid var(--brass);background:transparent;color:var(--ink);font:700 16px "Playfair Display",serif;cursor:pointer}
@@ -61,19 +65,25 @@
         <div class="reel"><div class="strip" id="s0"></div></div>
         <div class="reel"><div class="strip" id="s1"></div></div>
         <div class="reel"><div class="strip" id="s2"></div></div>
-        <div class="line"></div>
+        <svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
+          <line data-l="v0" x1="50" y1="8" x2="50" y2="292"/><line data-l="v1" x1="150" y1="8" x2="150" y2="292"/><line data-l="v2" x1="250" y1="8" x2="250" y2="292"/>
+          <line data-l="d1" x1="12" y1="12" x2="288" y2="288"/><line data-l="d2" x1="12" y1="288" x2="288" y2="12"/>
+          <line data-l="top" x1="4" y1="50" x2="296" y2="50"/><line data-l="bot" x1="4" y1="250" x2="296" y2="250"/>
+          <line data-l="mid" class="mid" x1="4" y1="150" x2="296" y2="150"/>
+        </svg>
       </div>
+      <div class="linekey" id="linekey"></div>
       <div class="betrow" id="betrow"><span>1回の賭け</span></div>
       <div class="lever"><button class="btn main" id="spin">回す<small>Space</small></button></div>
     </div>
     <aside class="pay">
       <h2>配当表</h2>
       <table id="paytable"></table>
-      <p>真ん中のライン1本で判定します。数字は賭け金の何倍が戻るかです。</p>
+      <p>横3本・縦3本・斜め2本の8ラインで判定します。賭け金は8ラインに均等に分かれ、そろったラインごとに「賭け金÷8 × 倍率」が戻ります。チェリーは左（縦は上）から数えます。</p>
     </aside>
   </section>
 
-  <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>真ん中のラインに3つそろえば当たり</small></p></div>
+  <div class="msg" aria-live="polite"><p id="msg">賭け金を選んで「回す」を押してください<small>横・縦・斜めの8ラインのどこかに3つそろえば当たり</small></p></div>
   <section class="others" id="othersBox"><h2>テーブルのみんな</h2><div class="seatlist" id="tbSeats"></div></section>
 
   <div class="dock">
@@ -86,9 +96,9 @@
     <button class="x" id="rulesClose" aria-label="閉じる">×</button>
     <h2 id="rt">スロットのルール</h2>
     <h3>遊び方</h3>
-    <ul><li>1回の賭け金を選ぶ（10〜500のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li>真ん中の横線に並んだ絵柄で当たりが決まります</li></ul>
+    <ul><li>1回の賭け金を選ぶ（80〜800のボタンのほか、金額の入力や「全額」も可）</li><li>「回す」（PCはスペースキー）で3つのリールが回り、順番に止まります</li><li>当たりのラインは8本：横3本（上・中央・下）、縦3本（各リールの縦の並び）、斜め2本（✕の形）</li><li>賭け金は8ラインに均等に分かれます</li></ul>
     <h3>当たり</h3>
-    <ul><li>同じ絵柄が3つそろうと、配当表の倍率ぶんのチップが戻ります</li><li>チェリーは左から1つ・2つ並ぶだけでも当たり</li><li>例：100賭けてベルが3つ → 2,500戻る（+2,400）</li></ul>
+    <ul><li>ラインに同じ絵柄が3つそろうと、そのラインの賭け金（賭け金÷8）× 倍率ぶん戻ります。複数のラインが同時にそろえば全部もらえます</li><li>チェリーはラインの最初（横・斜めは左、縦は上）から1つ・2つ並ぶだけでも当たり</li><li>例：800賭けて中央にベルが3つ → 100×25＝2,500戻る</li></ul>
     <p>当たりの絵柄ほど出にくくなっています。</p>
     <h3>みんなで遊ぶ・CPU</h3>
     <ul><li>最初の画面で同じ合言葉を入れた人が同じテーブルに入ります（登録不要）</li><li>台は1人1台。みんなの最新の結果とチップが「テーブルのみんな」に表示されます</li><li>「CPUを入れる」にすると、4人に足りない席でCPUも回します</li></ul>
@@ -114,8 +124,8 @@ const SYMS=[['seven',1],['bar',2],['bell',3],['melon',4],['cherry',4],['star',6]
 const WEIGHT_TOTAL=SYMS.reduce((a,s)=>a+s[1],0);
 const PAY=[['seven',3,150],['bar',3,60],['bell',3,25],['melon',3,12],['cherry',3,10],['star',3,6],['cherry',2,4],['cherry',1,2]];
 const NAMES={seven:'セブン',bar:'BAR',bell:'ベル',melon:'スイカ',cherry:'チェリー',star:'スター'};
-const BETS=[10,50,100,500];
-let bet=Math.floor(+Casino.ls.get('slot-bet')||10),busy=false,stake=0;if(!(bet>=1))bet=10;
+const BETS=[80,160,400,800];
+let bet=Math.floor(+Casino.ls.get('slot-bet')||80),busy=false,stake=0;if(!(bet>=1))bet=80;
 let showing=[['star','seven','bell'],['cherry','seven','melon'],['bell','seven','star']];
 
 function rand(){const a=new Uint32Array(1);if(crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*2**32;return a[0]/2**32}
@@ -127,7 +137,15 @@ function evaluate(line){
   }
   return null;
 }
-$('paytable').innerHTML=PAY.map(([s,n,m],i)=>`<tr data-i="${i}"><td><div class="icons">${Array.from({length:3},(_,k)=>k<n?SVG[s]:'<span class="any">—</span>').join('')}</div></td><td>${NAMES[s]}${n<3?` 左から${n}つ`:' 3つ'}</td><td>×${m}</td></tr>`).join('');
+$('paytable').innerHTML=PAY.map(([s,n,m],i)=>`<tr data-i="${i}"><td><div class="icons">${Array.from({length:3},(_,k)=>k<n?SVG[s]:'<span class="any">—</span>').join('')}</div></td><td>${NAMES[s]}${n<3?` 最初から${n}つ`:' 3つ'}</td><td>×${m}</td></tr>`).join('');
+/* 8ライン：[名前, セルの並び[[リール,段],...]] 段は 0=上 1=中 2=下 */
+const LINES=[['top','上の横',[[0,0],[1,0],[2,0]]],['mid','中央',[[0,1],[1,1],[2,1]]],['bot','下の横',[[0,2],[1,2],[2,2]]],['d1','斜め↘',[[0,0],[1,1],[2,2]]],['d2','斜め↗',[[0,2],[1,1],[2,0]]],['v0','左の縦',[[0,0],[0,1],[0,2]]],['v1','中の縦',[[1,0],[1,1],[1,2]]],['v2','右の縦',[[2,0],[2,1],[2,2]]]];
+function evalGrid(g,stake){
+  const wins=[];let sum=0;
+  for(const[id,name,cells]of LINES){const line=cells.map(([r,k])=>g[r][k]);const w=evaluate(line);if(w){wins.push({id,name,cells,...w});sum+=w.m}}
+  return{wins,back:Math.floor(stake*sum/LINES.length)};
+}
+const newGrid=()=>[0,1,2].map(()=>[pick(),pick(),pick()]);
 $('betrow').insertAdjacentHTML('beforeend',BETS.map(v=>`<button class="bb" data-v="${v}">${v}</button>`).join('')+`<span class="amtbox"><input class="amt" id="amt" type="number" inputmode="numeric" min="1" step="1" placeholder="金額" aria-label="1回の賭け金を入力"><button class="maxb" id="maxb" type="button">全額</button></span>`);
 $('betrow').addEventListener('click',e=>{const b=e.target.closest('.bb');if(!b||busy)return;bet=+b.dataset.v;$('amt').value='';Casino.ls.set('slot-bet',bet);ui()});
 $('amt').addEventListener('input',()=>{const v=Math.floor(+$('amt').value);if(v>=1&&!busy){bet=Math.min(v,Math.max(1,Casino.chips()));Casino.ls.set('slot-bet',bet);ui()}});
@@ -135,6 +153,7 @@ $('maxb').addEventListener('click',()=>{if(busy||Casino.chips()<=0)return;bet=Ca
 
 const cell=s=>`<div class="sym">${SVG[s]}</div>`;
 function paintStatic(){for(let r=0;r<3;r++){const st=$('s'+r);st.style.transition='none';st.style.transform='translateY(0)';st.innerHTML=showing[r].map(cell).join('')}}
+function clearHits(){document.querySelectorAll('.lines line').forEach(l=>l.classList.remove('on'));document.querySelectorAll('.sym.hit').forEach(c=>c.classList.remove('hit'));document.querySelectorAll('#paytable tr').forEach(t=>t.classList.remove('hit'));$('linekey').textContent=''}
 function ui(){
   if(!busy&&bet>Casino.chips()&&Casino.chips()>0){if(BETS.includes(bet)){const ok=BETS.filter(v=>v<=Casino.chips());bet=ok.length?ok[ok.length-1]:Casino.chips()}else bet=Casino.chips()}
   const preset=BETS.includes(bet)&&$('amt').value==='';
@@ -152,16 +171,16 @@ function spin(){
   if(bet>Casino.chips()){say('チップが足りません','下の「チップを1,000に戻す」で再開できます','lose');return}
   busy=true;stake=bet;ui();
   Casino.add(-stake);
-  $('reels').classList.remove('won');document.querySelectorAll('#paytable tr').forEach(t=>t.classList.remove('hit'));
+  clearHits();
   say('回っています…');
-  const result=[pick(),pick(),pick()];
+  const grid=newGrid();
   const h=$('s0').firstElementChild?.offsetHeight||90;
   let done=0;
   for(let r=0;r<3;r++){
     const n=reduce()?0:18+r*7;
     const syms=[...showing[r]];
     for(let k=0;k<n;k++)syms.push(pick());
-    const fin=[pick(),result[r],pick()];
+    const fin=grid[r];
     syms.push(...fin);
     const st=$('s'+r);
     st.style.transition='none';st.style.transform='translateY(0)';
@@ -171,24 +190,29 @@ function spin(){
     st.style.transition=`transform ${dur}s cubic-bezier(.25,.1,.2,1.04)`;
     st.style.transform=`translateY(${-dist}px)`;
     showing[r]=fin;
-    setTimeout(()=>{if(++done===3)finish(result)},dur*1000+60);
+    setTimeout(()=>{if(++done===3)finish(grid)},dur*1000+60);
   }
 }
-function finish(line){
+function finish(grid){
   paintStatic();
-  const w=evaluate(line);
-  if(w){
-    const back=stake*w.m;Casino.add(back);$('lastWin').textContent=fmt(back);
-    $('reels').classList.add('won');document.querySelector(`#paytable tr[data-i="${w.i}"]`).classList.add('hit');
-    const[s,n]=PAY[w.i];
-    say(`${NAMES[s]}${n<3?' '+n+'つ':'がそろった！'}　+${fmt(back-stake)}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,'win');
+  const{wins,back}=evalGrid(grid,stake);
+  if(wins.length){
+    if(back>0)Casino.add(back);$('lastWin').textContent=fmt(back);
+    for(const w of wins){
+      document.querySelector(`.lines line[data-l="${w.id}"]`).classList.add('on');
+      document.querySelector(`#paytable tr[data-i="${w.i}"]`).classList.add('hit');
+      w.cells.forEach(([r,k])=>$('s'+r).children[k]?.classList.add('hit'));
+    }
+    $('linekey').innerHTML=wins.map(w=>{const[s,n]=PAY[w.i];return `<span><b>${w.name}</b> ${NAMES[s]}${n<3?n+'つ':'×3'}（×${w.m}）</span>`}).join('');
+    const net=back-stake;
+    say(`${wins.length}ライン当たり！　${net>=0?'+':'−'}${fmt(Math.abs(net))}`,`${fmt(stake)} 賭けて ${fmt(back)} 戻りました`,net>=0?'win':'');
   }else say(`ハズレ　−${fmt(stake)}`,'もう一度どうぞ','lose');
-  Table.setMine({last:{s:line,w:w?stake*w.m:0,b:stake,t:Date.now()}});
+  Table.setMine({last:{s:grid.map(c=>c[1]),w:back,b:stake,n:wins.length,t:Date.now()}});
   busy=false;ui();
 }
 /* みんな・CPU */
 const SYMKEYS=Object.keys(SVG);
-const lastHTML=l=>l&&Array.isArray(l.s)&&l.s.length===3&&l.s.every(x=>SYMKEYS.includes(x))?`<span class="mini3">${l.s.map(x=>SVG[x]).join('')}</span><span class="${l.w>0?'win':'lose'}">${l.w>0?'+'+fmt(l.w-l.b):'−'+fmt(+l.b||0)}</span>`:'<span>まだ回していません</span>';
+const lastHTML=l=>{if(!(l&&Array.isArray(l.s)&&l.s.length===3&&l.s.every(x=>SYMKEYS.includes(x))))return '<span>まだ回していません</span>';const net=(+l.w||0)-(+l.b||0);return `<span class="mini3">${l.s.map(x=>SVG[x]).join('')}</span><span class="${l.w>0?'win':'lose'}">${l.w>0?(+l.n||1)+'ライン ':''}${net>=0?'+':'−'}${fmt(Math.abs(net))}</span>`};
 function renderOthers(){
   const hs=Table.humans(),cs=Table.cpus();
   const solo=Table.mode()==='solo'&&!cs.length;
@@ -202,9 +226,9 @@ setInterval(()=>{
   if(!Table.isHost())return;const s=Table.state();if(!s)return;
   let ch=Table.ensureCpus(s);
   for(const c of Table.cpus(s)){if(Math.random()>.55)continue;
-    const v=s.cpus[c.pid],b=Math.min(v.chips,[10,10,50,100][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
-    const line=[pick(),pick(),pick()],w=evaluate(line),back=w?b*w.m:0;
-    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:line,w:back,b,t:Date.now()};ch=true}
+    const v=s.cpus[c.pid],b=Math.min(v.chips,[80,80,160,400][Math.floor(Math.random()*4)]);if(b<=0){v.chips=1000;continue}
+    const g=newGrid(),{wins,back}=evalGrid(g,b);
+    v.chips+=back-b;if(v.chips<10)v.chips=1000;v.last={s:g.map(c=>c[1]),w:back,b,n:wins.length,t:Date.now()};ch=true}
   if(ch)Table.publish({...s});
 },3500);
 $('spin').onclick=spin;
