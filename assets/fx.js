@@ -20,6 +20,8 @@ const Fx=(()=>{
     big(){[72,76,79,84,79,84,88].forEach((n,i)=>tone(N(n),i*.11,.3,'square',.09));[48,55,60].forEach((n,i)=>tone(N(n),i*.33,.5,'triangle',.2));for(let i=0;i<8;i++)setTimeout(sounds.coin,300+i*140)},
     kakutei(){[60,64,67,72,76,79,84,88].forEach((n,i)=>tone(N(n),i*.045,.22,'square',.07));setTimeout(()=>{tone(N(96),0,.9,'sine',.22);tone(N(103),0,.9,'sine',.12)},380)},
     reachwin(){tone(N(40),0,.5,'sawtooth',.18,.4);tone(N(28),0,.6,'square',.12,.5);setTimeout(()=>{[79,83,86,91,95,98].forEach((n,i)=>tone(N(n),i*.05,.35,'square',.09));tone(N(103),.32,.8,'sine',.2)},180)},
+    heart(){tone(55,0,.18,'sine',.35);tone(50,.2,.22,'sine',.28)},
+    siren(){tone(N(60),0,1.6,'sawtooth',.06,4);tone(N(67),0,1.6,'square',.04,4)},
     premium(){tone(N(36),0,.7,'sawtooth',.12,.5);setTimeout(()=>sounds.kakutei(),650);setTimeout(()=>{[84,88,91,96,100].forEach((n,i)=>tone(N(n),i*.08,.5,'triangle',.14))},1200)},
     mega(){sounds.big();setTimeout(()=>{[84,88,91,96].forEach((n,i)=>tone(N(n),i*.1,.6,'square',.08));tone(N(36),0,1.2,'sawtooth',.08)},850);for(let i=0;i<14;i++)setTimeout(sounds.coin,900+i*110)},
   };
@@ -64,6 +66,15 @@ const Fx=(()=>{
 .allm .fx-rwin b{font-size:22px;-webkit-text-stroke:1.5px #1b1b1f}
 @keyframes fxbolt{50%{opacity:.2}}
 @keyframes fxslam{from{transform:scale(3) rotate(-10deg);opacity:0}to{transform:none;opacity:1}}
+.fx-freeze{position:fixed;inset:0;z-index:70;background:#000;display:grid;place-items:center;animation:fxdark .25s ease-out both;pointer-events:auto}
+.fx-freeze.out{animation:fxundark .6s ease-in forwards}
+.fx-freeze b{font:900 clamp(28px,8vw,56px) "Zen Kaku Gothic New",sans-serif;color:#fff;opacity:0;letter-spacing:.3em;animation:fxflicker 3.2s steps(1) forwards}
+.fx-freeze i{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(200,30,40,.0),rgba(200,30,40,.35));animation:fxheart .8s ease-in-out infinite;font-style:normal}
+@keyframes fxdark{from{opacity:0}to{opacity:1}}
+@keyframes fxundark{to{opacity:0}}
+@keyframes fxflicker{0%,55%{opacity:0}57%{opacity:1}60%{opacity:0}66%{opacity:1}70%{opacity:0}76%,100%{opacity:1}}
+@keyframes fxheart{0%,100%{opacity:.2}15%{opacity:1}30%{opacity:.3}45%{opacity:.9}}
+.fx-reverse .strip{filter:brightness(.55) saturate(1.4)}
 .fx-rainbow{animation:fxrainbow .6s linear infinite!important}
 @keyframes fxrainbow{0%{border-color:#ff3b3b;box-shadow:0 0 30px #ff3b3b}25%{border-color:#fff23a;box-shadow:0 0 30px #fff23a}50%{border-color:#3bff7a;box-shadow:0 0 30px #3bff7a}75%{border-color:#3bd8ff;box-shadow:0 0 30px #3bd8ff}100%{border-color:#ff3bd2;box-shadow:0 0 30px #ff3bd2}}
 @media(prefers-reduced-motion:reduce){.fx-rwin::before,.fx-rwin b,.fx-rays,.fx-title,.fx-reach b,.fx-kakutei::before,.fx-kakutei b,.fx-rainbow{animation:none!important}}`;
@@ -155,6 +166,17 @@ const Fx=(()=>{
     if(!reduce()&&!quiet){document.body.classList.remove('fx-shake');void document.body.offsetWidth;document.body.classList.add('fx-shake');setTimeout(()=>document.body.classList.remove('fx-shake'),1100)}
     setTimeout(()=>d.remove(),ms);
   }
+  /* ロングフリーズ：画面が真っ暗になって止まる。終わると解決するPromiseを返す */
+  function longFreeze({ms=3600,quiet=false}={}){
+    mount();
+    return new Promise(res=>{
+      const d=document.createElement('div');d.className='fx-freeze';d.innerHTML='<i></i><b>フ リ ー ズ</b>';
+      document.body.appendChild(d);
+      if(!quiet){navigator.vibrate&&navigator.vibrate([400,200,400,200,800]);for(let i=0;i<4;i++)setTimeout(sounds.heart,200+i*800);setTimeout(sounds.siren,ms-1500)}
+      const end=reduce()?600:ms;
+      setTimeout(()=>{d.classList.add('out');setTimeout(()=>{d.remove();res()},600)},end);
+    });
+  }
   function muteButton(){
     const b=document.createElement('button');b.className='fx-mute';b.type='button';
     const paint=()=>{b.textContent=muted?'音：オフ':'音：オン';b.setAttribute('aria-pressed',String(!muted))};
@@ -163,5 +185,5 @@ const Fx=(()=>{
   }
   function addMute(){mount();const host=document.querySelector('.brand');if(host&&!host.querySelector('.fx-mute'))host.appendChild(muteButton())}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addMute);else addMute();
-  return{win,reach,reachWin,kakutei,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
+  return{win,reach,reachWin,kakutei,longFreeze,sound:k=>sounds[k]&&sounds[k](),burst:(n,o)=>{mount();burst(n,o)}};
 })();
