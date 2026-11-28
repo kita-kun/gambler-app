@@ -13,6 +13,8 @@
     {id:'champagne',name:'シャンパン',price:500,color:0xf3df9a,glass:'flute',tipsy:.22,desc:'勝った夜の乾杯に'},
   ];
   const SIPS=3;
+  const STOOLS=[-2.9,-1.6,-.3,1.0,2.3,3.6];// スツールの z（decor.js と同じ）
+  let seatZ=1.0;
 
   /* ---- バーテンダー（カウンターの中、こちら向き） ---- */
   const bt=dealer(X+1.15,Z,-Math.PI/2,0xf3efe2);
@@ -105,7 +107,7 @@
     busy=true;ui();Casino.add(-d.price);Fx.sound('coin');
     say(`${d.name}を注文しました`,`${d.desc} ・ −${fmt(d.price)}`);
     if(mine){scene.remove(mine.g);mine=null}
-    const g=await serve(d,Z);mine={g,d,sips:SIPS};
+    const g=await serve(d,seatZ);mine={g,d,sips:SIPS};
     Rec.bar(d.price,d.name);
     if(d.id==='champagne'){Fx.burst(60,{confetti:true})}
     say(`${d.name}をどうぞ`,`「ひと口飲む」で飲めます（1杯で${SIPS}口${C3D.isTouch?'':'・スペースキーでもOK'}）`,'win');
@@ -144,8 +146,8 @@
     return tween(ms,k=>camera.quaternion.slerpQuaternions(q0,q1,k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2));
   }
   const THANKS=['ありがとう！乾杯！','おっ、いいの？いただきます！','ごちそうさま、うれしいね！','気前がいいねえ、乾杯！'];
-  async function treat(d){
-    const p=PATRONS[who];if(busy)return;
+  async function treatNpc(d,p){
+    if(busy)return;
     if(Casino.chips()<d.price){say('チップが足りません',`${d.name}は ${fmt(d.price)} です`,'lose');return}
     busy=true;ui();Casino.add(-d.price);Fx.sound('coin');
     say(`${p.name}に${d.name}をおごりました`,`−${fmt(d.price)}`);
@@ -154,7 +156,7 @@
     if(p.glass){scene.remove(p.glass);p.glass=null}
     const g=await serve(d,p.z);p.glass=g;
     // こちらを向いて乾杯
-    const ch=p.ch;ch.auto=false;ch.head.rotation.y=(Z<p.z?-1:1)*.7;
+    const ch=p.ch;ch.auto=false;ch.head.rotation.y=(seatZ<p.z?-1:1)*.7;
     p.bubble.userData.draw(THANKS[p.treated%THANKS.length]);p.bubble.visible=true;p.tag.visible=false;Fx.sound('cheers');
     await tween(500,k=>{ch.armR.rotation.x=-.35-k*1.3});
     const g0=g.position.clone(),hand=new THREE.Vector3(X-.55,1.58,p.z);
@@ -172,6 +174,66 @@
     busy=false;ui();
   }
 
+  /* ---- おごる相手（常連客＋バーに座っているほかのユーザー） ---- */
+  let whoKey='n0';
+  function targets(){
+    const ts=PATRONS.map((p,i)=>({key:'n'+i,name:p.name,label:`${p.name}（${p.side}）`,npc:p}));
+    for(const u of Online.people())if(u.st.s==='bar'&&typeof u.st.bz==='number')ts.push({key:'u'+u.id,name:u.name,label:`${u.name}さん（${Math.abs(u.st.bz-seatZ)<1.4?'隣':'バーの席'}）`,user:u});
+    return ts;
+  }
+  const target=()=>targets().find(t=>t.key===whoKey)||null;
+  let whoSig='';
+  function renderWho(){
+    const el=q('who');if(!el)return;const ts=targets();
+    const sig=ts.map(t=>t.key+t.label).join('|')+whoKey+busy;if(sig===whoSig)return;whoSig=sig;
+    el.innerHTML=ts.map(t=>`<button type="button" class="btn mini${t.key===whoKey?' on':''}${t.user?' user':''}" data-w="${esc(t.key)}"${busy?' disabled':''}>${t.user?'👤 ':''}${esc(t.label)}</button>`).join('')
+      +(Online.on?'':'<span class="note" style="width:100%;text-align:center">右上の「オンライン」に入ると、バーに座っているほかの人にもおごれます</span>');
+    el.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{whoKey=b.dataset.w;ui()});
+  }
+  setInterval(()=>{if(q('who')&&mode==='treat'){const k=whoKey;if(!target())whoKey='n0';renderWho();if(k!==whoKey)ui();else{const t=target();q('menuHead').textContent=t?`メニュー（${t.name}${t.user?'さん':''}におごる）`:''}}},800);
+  function treat(d){const t=target();if(!t){say('相手が見つかりません','バーを離れたようです','lose');whoKey='n0';ui();return}t.user?treatUser(d,t.user):treatNpc(d,t.npc)}
+  const userGlasses=new Map();
+  async function treatUser(d,u){
+    if(busy)return;
+    if(Casino.chips()<d.price){say('チップが足りません',`${d.name}は ${fmt(d.price)} です`,'lose');return}
+    const z=+u.st.bz;busy=true;ui();Casino.add(-d.price);Fx.sound('coin');
+    Online.send('treat',u.id,{d:d.id});
+    say(`${u.name}さんに${d.name}をおごりました`,`−${fmt(d.price)} ・ 相手の画面にも届きます`);
+    const home=camera.quaternion.clone();
+    lookTo(new THREE.Vector3(X-.35,1.55,z),600);
+    if(userGlasses.has(u.id))scene.remove(userGlasses.get(u.id));
+    const g=await serve(d,z);userGlasses.set(u.id,g);
+    setTimeout(()=>{if(userGlasses.get(u.id)===g){scene.remove(g);userGlasses.delete(u.id)}},40000);
+    Rec.bar(d.price,`${u.name}さんにおごり（${d.name}）`);
+    await wait(1600);await lookTo(camera.position.clone().add(new THREE.Vector3(0,0,-1).applyQuaternion(home)),500);camera.quaternion.copy(home);
+    busy=false;ui();
+  }
+  /* おごってもらったとき */
+  let pending=null;
+  const until=f=>new Promise(r=>{const t=setInterval(()=>{if(f()){clearInterval(t);r()}},120)});
+  Online.on('treat',async e=>{
+    const d=DRINKS.find(x=>x.id===e.d);if(!d)return;
+    Fx.sound('cheers');
+    Online.send('thanks',e.from,{d:d.id});
+    const atBar=C3D.mode==='seated'&&C3D.current&&C3D.current.id==='bar';
+    if(!atBar){pending=d;say(`${e.fromName}さんから${d.name}のおごり！`,'バーに座ると飲めます','win');Fx.burst(30,{confetti:true});return}
+    say(`${e.fromName}さんから${d.name}のおごり！`,'バーテンダーが注いでくれます','win');Fx.burst(30,{confetti:true});
+    await until(()=>!busy&&!serving);
+    busy=true;ui();if(mine){scene.remove(mine.g);mine=null}
+    const g=await serve(d,seatZ);mine={g,d,sips:SIPS};
+    say(`${e.fromName}さんからの${d.name}です`,'「ひと口飲む」で飲めます','win');busy=false;ui();
+  });
+  Online.on('thanks',e=>{
+    const u=Online.people().find(p=>p.id===e.from);const d=DRINKS.find(x=>x.id===e.d);
+    if(u){u.av.say('ありがとう！乾杯！');const a=u.av.arms[1];a.userData.busy=true;tween(500,k=>a.rotation.x=-.5-k*1.6).then(()=>wait(1200)).then(()=>tween(500,k=>a.rotation.x=-2.1+k*1.6)).then(()=>{a.userData.busy=false})}
+    say(`${e.fromName}さんが喜んでいます`,d?`${d.name}で乾杯してくれました`:'','win');
+  });
+  async function servePending(){
+    if(!pending)return;const d=pending;pending=null;await until(()=>!busy&&!serving);
+    busy=true;ui();if(mine){scene.remove(mine.g);mine=null}
+    const g=await serve(d,seatZ);mine={g,d,sips:SIPS};say(`おごってもらった${d.name}です`,'「ひと口飲む」で飲めます','win');busy=false;ui();
+  }
+
   function ui(){
     if(!q('menu'))return;
     q('menu').querySelectorAll('button').forEach(b=>{const d=DRINKS.find(x=>x.id===b.dataset.d);b.disabled=busy||Casino.chips()<d.price});
@@ -179,28 +241,38 @@
     sb.textContent=mine&&mine.sips>0?`🍸 ひと口飲む（${mine.d.name}・あと${mine.sips}口）`:'グラスが空です（下のメニューから注文）';
     q('modeMe').classList.toggle('on',mode==='me');q('modeTreat').classList.toggle('on',mode==='treat');
     q('who').classList.toggle('hidden',mode!=='treat');q('sipRow').classList.toggle('hidden',mode!=='me');
-    q('who').querySelectorAll('[data-p]').forEach(b=>{b.classList.toggle('on',+b.dataset.p===who);b.disabled=busy});
+    renderWho();
     q('modeMe').disabled=q('modeTreat').disabled=busy;
-    q('menuHead').textContent=mode==='me'?'メニュー（自分に注文）':`メニュー（${PATRONS[who].name}におごる）`;
+    const t=target();q('menuHead').textContent=mode==='me'?'メニュー（自分に注文）':t?`メニュー（${t.name}${t.user?'さん':''}におごる）`:'メニュー（おごる相手を選んでください）';
   }
-  addStation({id:'bar',name:'バー',group:null,center:new THREE.Vector3(X,0,Z),radius:0,reach:1.5,
-    approach:new THREE.Vector3(X-1.75,0,Z),
+  addStation({id:'bar',name:'バー',group:null,center:new THREE.Vector3(X,0,.35),radius:0,reach:1.5,
+    dist:p=>Math.hypot(p.x-(X-1.75),Math.max(0,Math.abs(p.z-.35)-3.5)),
+    approach:new THREE.Vector3(X-1.75,0,.35),
     seat:{pos:new THREE.Vector3(X-.95,1.5,Z),look:new THREE.Vector3(X+1.6,1.3,Z)},shift:.16,
     busy:()=>busy,
     enter(el){
       el.innerHTML=`<div class="seg"><button type="button" id="modeMe">自分に注文</button><button type="button" id="modeTreat">隣の人におごる</button></div>
         <div class="g-row" id="sipRow" style="margin:8px 0;justify-content:center"><button type="button" class="btn main" id="sipBtn" style="min-width:260px;min-height:50px">ひと口飲む</button></div>
-        <div class="g-row hidden" id="who" style="margin:8px 0;justify-content:center;gap:6px;flex-wrap:wrap">${PATRONS.map((p,i)=>`<button type="button" class="btn mini" data-p="${i}">${esc(p.name)}（${p.side}）</button>`).join('')}</div>
+        <div class="g-row hidden" id="who" style="margin:8px 0;justify-content:center;gap:6px;flex-wrap:wrap"></div>
         <h3 class="shoph" id="menuHead" style="margin:6px 0"></h3>
         <div class="menu" id="menu">${DRINKS.map(d=>`<button type="button" data-d="${d.id}"><span class="dot" style="--c:#${d.color.toString(16).padStart(6,'0')}"></span><b>${esc(d.name)}</b><small>${esc(d.desc)}</small><em>${fmt(d.price)}</em></button>`).join('')}</div>
         <p class="note" style="text-align:center;margin:6px 0 0">注文すると目の前のグラスに注がれます。「ひと口飲む」で飲み、1杯で${SIPS}口。飲むほどほろ酔いになり、歩くと視界がゆれます。隣の人におごると喜んで、ときどき耳よりな話を教えてくれます</p>`;
       q('modeMe').onclick=()=>{mode='me';ui()};q('modeTreat').onclick=()=>{mode='treat';ui()};
-      q('who').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{who=+b.dataset.p;ui()});
       q('menu').querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=DRINKS.find(x=>x.id===b.dataset.d);mode==='me'?order(d):treat(d)});
-      q('sipBtn').onclick=sip;
+      q('sipBtn').onclick=sip;whoSig='';Online.push();
       say('いらっしゃいませ',mine&&mine.sips>0?`${mine.d.name}がまだ残っています`:'お好きな一杯をどうぞ（チップで支払い）');ui();
+      servePending();
     },
-    leave(){},
+    leave(){C3D.barSeatZ=null;Online.push()},
+    // 座るとき：近くの空いているスツールを選ぶ（ほかの人が座っている席はとばす）
+    beforeSit(){
+      const taken=Online.people().filter(p=>p.st.s==='bar').map(p=>+p.st.bz);
+      const free=STOOLS.filter(z=>!taken.some(t=>Math.abs(t-z)<.3));
+      if(!free.length){say('バーは満席です','少ししてからまた来てください','lose');return false}
+      seatZ=free.reduce((a,z)=>Math.abs(z-C3D.player.pos.z)<Math.abs(a-C3D.player.pos.z)?z:a);
+      this.seat.pos.z=seatZ;this.seat.look.z=seatZ;C3D.barSeatZ=seatZ;
+      if(mine&&Math.abs(mine.g.position.z-seatZ)>.1){scene.remove(mine.g);mine=null}
+    },
   });
   addEventListener('keydown',e=>{if(e.code==='Space'&&C3D.mode==='seated'&&C3D.current&&C3D.current.id==='bar'&&!/INPUT|TEXTAREA|BUTTON/.test(e.target.tagName)){e.preventDefault();sip()}});
   Casino.onChips(ui);

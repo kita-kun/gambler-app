@@ -110,7 +110,11 @@ body.warding #cross,body.warding #prompt,body.warding #hint{display:none!importa
     <h3>フロアの案内</h3>
     <ul><li>中央：噴水と記録ボード</li><li>左手前・左奥：ルーレット・シックボー、右手前・右奥：バカラ・ブラックジャック</li><li>奥の壁：スロット5台 ・ 右の壁：バー ・ 右手前：売店 ・ 左の壁：ラウンジと換金所</li></ul>
     <h3>バー</h3>
-    <ul><li>カウンターに近づいて「座る」と、チップでお酒を買えます（ビール50〜シャンパン500）</li><li>バーテンダーが目の前のグラスに注いでくれます。「ひと口飲む」ボタン（PCはスペースキー）で飲み、1杯で3口。飲むほどほろ酔いになり、歩くと視界がゆれます</li><li>「隣の人におごる」で常連客（ケン・ミサキ・ゴロウ）に一杯おごれます。喜んで乾杯してくれて、高めのお酒だとスロット台の調子をこっそり教えてくれることも</li></ul>
+    <ul><li>カウンターに近づいて「座る」と、チップでお酒を買えます（ビール50〜シャンパン500）</li><li>バーテンダーが目の前のグラスに注いでくれます。「ひと口飲む」ボタン（PCはスペースキー）で飲み、1杯で3口。飲むほどほろ酔いになり、歩くと視界がゆれます</li><li>「隣の人におごる」で常連客（ケン・ミサキ・ゴロウ）に一杯おごれます。喜んで乾杯してくれて、高めのお酒だとスロット台の調子をこっそり教えてくれることも</li><li>オンライン中は、バーのスツールに座っているほかの人にもおごれます。相手の画面にバーテンダーが一杯注ぎ、相手が乾杯を返してくれます（席を離れていたら、次にバーに座ったときに出てきます）</li></ul>
+    <h3>オンライン</h3>
+    <ul><li>右上の「オンライン」から合言葉を入れると、同じ合言葉の人と同じフロアに入れます（空欄なら誰でも入れるみんなのフロア）</li><li>ほかの人のアバターが名前と着せ替えつきで見えます。チップは各自のままです</li></ul>
+    <h3>スロットのライン</h3>
+    <ul><li>当たりラインは横3本（①上 ②中央 ③下）と斜め2本（④↘ ⑤↗）の5本。窓の左右の番号札と、うっすら見える線が目印で、当たったラインは太く光ります</li></ul>
     <h3>視点と名前</h3>
     <ul><li>上の「視点」ボタンか V キーで、1人称と3人称（自分のアバターを後ろから見る）を切り替えられます</li><li>「名前」ボタンで名前を設定すると、アバターの頭の上に表示されます</li></ul>
     <h3>着せ替え</h3>
@@ -124,6 +128,7 @@ body.warding #cross,body.warding #prompt,body.warding #hint{display:none!importa
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script async src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="assets/fx.js"></script>
 <script src="assets/casino.js"></script>
 <script>{if(typeof THREE==='undefined'){document.body.innerHTML='<p style="color:#fff;padding:24px;font:16px sans-serif">3D表示を読み込めませんでした。通信環境を確認して再読み込みしてください。<br><a href="./" style="color:#d9b25f">ゲーム一覧に戻る</a></p>'}}</script>
@@ -137,6 +142,7 @@ body.warding #cross,body.warding #prompt,body.warding #hint{display:none!importa
 <script src="assets/c3d/sicbo.js"></script>
 <script src="assets/c3d/cards.js"></script>
 <script src="assets/c3d/slot.js"></script>
+<script src="assets/c3d/online.js"></script>
 <script src="assets/c3d/bar.js"></script>
 <script src="assets/c3d/cashier.js"></script>
 <script src="assets/c3d/shop.js"></script>

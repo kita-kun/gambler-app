@@ -8,7 +8,7 @@
   const NAMES={seven:'セブン',bar:'BAR',bell:'ベル',melon:'スイカ',cherry:'チェリー',star:'スター'};
   const SETW={1:[1,2,2.798,4,3.597,6.242],2:[1,2,3.065,4,4.13,5.922],3:[1,2,3.276,4,4.553,5.668],4:[1,2,3.504,4,5.008,5.395],5:[1,2,3.706,4,5.412,5.153],6:[1,2,3.928,4,5.856,4.886]};
   const PAY=[['seven',3,150],['bar',3,60],['bell',3,25],['melon',3,12],['cherry',3,10],['star',3,6],['cherry',2,4],['cherry',1,2]];
-  const LINES=[['top','上の横',[[0,0],[1,0],[2,0]]],['mid','中央',[[0,1],[1,1],[2,1]]],['bot','下の横',[[0,2],[1,2],[2,2]]],['d1','斜め↘',[[0,0],[1,1],[2,2]]],['d2','斜め↗',[[0,2],[1,1],[2,0]]]];
+  const LINES=[['top','①上の横',[[0,0],[1,0],[2,0]]],['mid','②中央',[[0,1],[1,1],[2,1]]],['bot','③下の横',[[0,2],[1,2],[2,2]]],['d1','④斜め↘',[[0,0],[1,1],[2,2]]],['d2','⑤斜め↗',[[0,2],[1,1],[2,0]]]];
   function pick(st){const w=SETW[st]||SETW[3],T=w.reduce((a,b)=>a+b,0);let r=rnd()*T;for(let i=0;i<6;i++){if((r-=w[i])<0)return SYMS[i]}return 'star'}
   function evaluate(line){for(let i=0;i<PAY.length;i++){const[s,n,m]=PAY[i];if(n===3&&line.every(x=>x===s))return{i,m};if(s==='cherry'&&n<3&&line.slice(0,n).every(x=>x==='cherry')&&(n===2?line[2]!=='cherry':line[1]!=='cherry'))return{i,m}}return null}
   function evalGrid(g,stake){const wins=[];let sum=0;for(const[id,name,cells]of LINES){const w=evaluate(cells.map(([r,k])=>g[r][k]));if(w){wins.push({id,name,cells,...w});sum+=w.m}}return{wins,back:Math.floor(stake*sum/LINES.length)}}
@@ -18,6 +18,11 @@
   Kit.symReady.then(()=>{for(const s of SYMS){const t=canvasTex(128,128,(x,w,h)=>{const gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#e6dfcc');gr.addColorStop(.5,'#fbf8ef');gr.addColorStop(1,'#e6dfcc');x.fillStyle=gr;x.fillRect(0,0,w,h);const im=Kit.symImg[s];if(im){const sc=s==='bar'?.95:.8;const iw=w*sc,ih=s==='bar'?iw*50/80:iw;x.drawImage(im,(w-iw)/2,(h-ih)/2,iw,ih)}});symMat[s].map=t;symMat[s].needsUpdate=true}});
   for(const s of SYMS)symMat[s]=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5});
 
+  // [id, 中央の高さ, 傾き, 色, 番号, 左端の高さ, 右端の高さ]
+  const LINE_DEF=[['top',.077,0,0xff6a5a,1,.077,.077],['mid',0,0,0xffd75a,2,0,0],['bot',-.077,0,0x5ac8ff,3,-.077,-.077],['d1',0,-1,0x7dff7a,4,.077,-.077],['d2',0,1,0xff7ad9,5,-.077,.077]];
+  const LINE_IDLE=.22;
+  const badgeCache={};
+  function badgeTex(no,col){return badgeCache[no]||(badgeCache[no]=canvasTex(64,64,(x,w,h)=>{x.fillStyle='#'+col.toString(16).padStart(6,'0');x.beginPath();x.arc(32,32,30,0,7);x.fill();x.fillStyle='#1b0a0e';x.font='900 40px Georgia,serif';x.textAlign='center';x.textBaseline='middle';x.fillText(no,32,35)}))}
   const N=16,R=.2,STEP=Math.PI*2/N,PH=2*R*Math.tan(Math.PI/N)*1.02;
   const plateGeo=new THREE.PlaneGeometry(.17,PH);
   const machines=[];
@@ -42,16 +47,22 @@
     }
     // 窓の枠（リールの上下を隠す）
     const fm=mat({color:bodyCol[mi],roughness:.45,metalness:.2});
-    const FD=.42,FZ=.13,WH=.135;
+    const FD=.42,FZ=.13,WH=.118;// 窓はちょうど3段ぶん
     const fTop=new THREE.Mesh(new THREE.BoxGeometry(.86,.5,FD),fm);fTop.position.set(0,1.25+WH+.25,FZ);g.add(fTop);
     const fBot=new THREE.Mesh(new THREE.BoxGeometry(.86,.5,FD),fm);fBot.position.set(0,1.25-WH-.25,FZ);g.add(fBot);
     [[-.36],[.36]].forEach(([x])=>{const s=new THREE.Mesh(new THREE.BoxGeometry(.14,WH*2,FD),fm);s.position.set(x,1.25,FZ);g.add(s)});
     [[0,WH],[0,-WH]].forEach(([x,y])=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.6,.012,.012),trim);b.position.set(x,1.25+y,.345);g.add(b)});
     [-.29,.29].forEach(x=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.012,WH*2,.012),trim);b.position.set(x,1.25,.345);g.add(b)});
-    // 当たりライン
-    const lineMat=()=>new THREE.MeshBasicMaterial({color:0xfff07a,transparent:true,opacity:0});
+    // 当たりライン（5本：横3本・斜め2本）。いつもうっすら見えていて、当たると光る
     const lines={};
-    [['top',.082,0],['mid',0,0],['bot',-.082,0],['d1',0,-Math.atan2(.164,.38)],['d2',0,Math.atan2(.164,.38)]].forEach(([id,y,rz])=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(id.startsWith('d')?.62:.58,.008),lineMat());m.position.set(0,1.25+y,.35);m.rotation.z=rz;g.add(m);lines[id]=m});
+    const D=Math.atan2(.154,.38);
+    LINE_DEF.forEach(([id,y,rz,col,no,yl,yr])=>{
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(id.startsWith('d')?.6:.56,.007),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:LINE_IDLE,depthWrite:false}));
+      m.position.set(0,1.25+y,.35);m.rotation.z=rz*D;m.userData.col=col;g.add(m);lines[id]=m;
+      // 窓の左右に番号の札
+      [[-1,yl],[1,yr]].forEach(([sd,yy])=>{const b=new THREE.Mesh(new THREE.PlaneGeometry(.042,.042),new THREE.MeshBasicMaterial({map:badgeTex(no,col)}));
+        b.position.set(sd*(no>3?.392:.328),1.25+yy,.352);g.add(b)});
+    });
     // 台の前の棚とボタン
     const shelf=new THREE.Mesh(new THREE.BoxGeometry(.86,.06,.3),trim);shelf.position.set(0,.86,.42);g.add(shelf);
     const btn=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.03,20),new THREE.MeshStandardMaterial({color:0xe8452c,emissive:0x5a0a00}));btn.position.set(.25,.905,.45);g.add(btn);
@@ -88,7 +99,7 @@
     const M=cur;if(!M||busy)return;
     if(bet>Casino.chips()){say('チップが足りません','下の「チップを1,000に戻す」で再開できます','lose');return}
     busy=true;const stake=bet;Casino.add(-stake);ui();
-    Object.values(M.lines).forEach(l=>l.material.opacity=0);M.party=0;
+    Object.values(M.lines).forEach(l=>{l.material.opacity=LINE_IDLE;l.scale.y=1});M.party=0;
     const longFz=rnd()<1/10000;
     const grid=[0,1,2].map(()=>[pick(M.st),pick(M.st),pick(M.st)]);
     if(longFz)for(let r=0;r<3;r++)grid[r][1]='seven';
@@ -115,7 +126,7 @@
     if(--M.left<=0){M.st=1+Math.floor(rnd()*6);M.left=10+Math.floor(rnd()*31)}
     if(wins.length){
       if(back>0)Casino.add(back);
-      wins.forEach(w=>M.lines[w.id].material.opacity=.95);
+      Object.values(M.lines).forEach(l=>l.material.opacity=.06);wins.forEach(w=>{const l=M.lines[w.id];l.material.opacity=1;l.scale.y=2.2});
       const net=back-stake;
       say(`${wins.length}ライン当たり！　${net>=0?'+':'−'}${fmt(Math.abs(net))}`,wins.map(w=>`${w.name} ${NAMES[PAY[w.i][0]]}${PAY[w.i][1]<3?PAY[w.i][1]+'つ':'×3'}`).join(' ・ '),net>=0?'win':'');
       if(reachHit)Fx.reachWin(stage);
@@ -133,7 +144,7 @@
         cur=M;
         el.innerHTML=`<div class="g-row" style="align-items:center"><span style="color:var(--muted);font-size:14px">1回の賭け</span>${BETS.map(v=>`<button class="bb" data-v="${v}" style="min-width:58px;min-height:44px;border-radius:10px;border:2px solid var(--brass);background:transparent;color:var(--ink);font:700 16px Georgia,serif">${v}</button>`).join('')}<span class="amtbox"><input class="amt" id="slAmt" type="number" inputmode="numeric" min="1" placeholder="金額" aria-label="賭け金を入力"><button class="maxb" id="slMax" type="button">全額</button></span></div>
           <div class="g-row" style="margin-top:8px"><button class="btn main" id="slBtn" style="min-width:220px;min-height:56px;font-size:19px">回す</button></div>
-          <p class="note" style="text-align:center;margin:4px 0 0">横3本・斜め2本の5ライン。賭け金は5ラインに均等に分かれます。台ごとに見えない設定（1〜6）があり、ときどき変わります。</p>`;
+          <p class="note" style="text-align:center;margin:4px 0 0">横3本（①②③）・斜め2本（④⑤）の5ライン。窓の左右の番号札がラインの目印です。賭け金は5ラインに均等に分かれます。台ごとに見えない設定（1〜6）があり、ときどき変わります。</p>`;
         el.querySelectorAll('.bb').forEach(b=>b.onclick=()=>{if(busy)return;bet=+b.dataset.v;q('slAmt').value='';Casino.ls.set('slot3d-bet',bet);ui()});
         q('slAmt').oninput=()=>{const v=Math.floor(+q('slAmt').value);if(v>=1&&!busy){bet=Math.min(v,Math.max(1,Casino.chips()));ui()}};
         q('slMax').onclick=()=>{if(busy||Casino.chips()<=0)return;bet=Casino.chips();q('slAmt').value=bet;ui()};

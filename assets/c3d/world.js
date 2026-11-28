@@ -165,7 +165,7 @@ const C3D=(()=>{
   function checkNear(){
     if(mode!=='walk'){near=null;return}
     let best=null,bd=1e9;
-    for(const st of stations){const d=Math.hypot(player.pos.x-st.approach.x,player.pos.z-st.approach.z);if(d<st.reach&&d<bd){best=st;bd=d}}
+    for(const st of stations){const d=st.dist?st.dist(player.pos):Math.hypot(player.pos.x-st.approach.x,player.pos.z-st.approach.z);if(d<st.reach&&d<bd){best=st;bd=d}}
     if(best!==near){near=best;const p=$('prompt');p.classList.toggle('hidden',!near);if(near)p.innerHTML=`<b>${esc(near.name)}</b><span>${isTouch?'タップして座る':'クリックかEキーで座る'}</span>`}
   }
   $('prompt').addEventListener('click',()=>{if(near)sit(near)});
@@ -185,6 +185,7 @@ const C3D=(()=>{
   }
   async function sit(st){
     if(mode!=='walk')return;
+    if(st.beforeSit&&st.beforeSit()===false)return;
     if(document.pointerLockElement)document.exitPointerLock();
     mode='sitting';current=st;$('prompt').classList.add('hidden');$('hint').classList.add('hidden');
     await camTween(st.seat.pos,st.seat.look,900,st.shift??(innerWidth<innerHeight?.24:.2));
