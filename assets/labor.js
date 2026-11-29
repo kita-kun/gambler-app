@@ -22,7 +22,12 @@ const Labor=(()=>{
 .lb-cv{width:100%;max-width:420px;aspect-ratio:7/6;border-radius:12px;border:2px solid #5a5246;background:#1b1916;touch-action:manipulation;cursor:pointer;display:block}
 .lb-play button,.lb-res button{font:inherit;font-weight:700;min-height:38px;padding:0 16px;border-radius:19px;border:1px solid #e0b84a;background:rgba(224,184,74,.15);color:inherit;cursor:pointer}
 .lb-res{text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}.lb-res .big{font:900 28px "Playfair Display",Georgia,serif;color:#7dff9a}
-.lb-hide{display:none!important}`;
+.lb-hide{display:none!important}
+.lb-ov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px}
+.lb-dlg{width:min(420px,100%);background:#1d1a16;border:2px solid #e0b84a;border-radius:18px;padding:18px;color:#efe6d0;text-align:center;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.lb-dlg .who{font-weight:900;color:#e0b84a}.lb-dlg .say{font:700 17px "Zen Kaku Gothic New",sans-serif;line-height:1.6}.lb-dlg .lb-amt{font:900 30px "Playfair Display",Georgia,serif;color:#7dff9a}
+.lb-dlg .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.lb-dlg button{font:inherit;font-weight:900;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid #e0b84a;background:rgba(224,184,74,.15);color:inherit;cursor:pointer}
+.lb-dlg button.main{background:#e0b84a;color:#1c1405}.lb-dice{font-size:64px;line-height:1;letter-spacing:.1em;min-height:70px}`;
   if(!document.getElementById('lbcss')){const st=document.createElement('style');st.id='lbcss';st.textContent=css;document.head.appendChild(st)}
 
   /* ---- ミニゲーム ---- */
@@ -123,6 +128,39 @@ const Labor=(()=>{
       }};
   }
   const MAKERS={dig,stack,sort};
+  let session=0;// この来場で稼いだ日当（出るときに班長が勝負を持ちかける）
+
+  /* ---- 班長の勝負：帰りぎわに、今回の稼ぎ全額で丁半を持ちかけてくる ---- */
+  function offer(onDone){
+    const amt=session;if(amt<=0){onDone&&onDone();return}
+    if(document.pointerLockElement)document.exitPointerLock();
+    const ov=document.createElement('div');ov.className='lb-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+    const D=['','⚀','⚁','⚂','⚃','⚄','⚅'];
+    const close=()=>{ov.remove();session=0;removeEventListener('keydown',stop,true);onDone&&onDone()};
+    const stop=e=>{e.stopPropagation()};addEventListener('keydown',stop,true);
+    const page=(html)=>{ov.innerHTML=`<div class="lb-dlg"><div class="who">👷 班長</div>${html}</div>`};
+    page(`<div class="say">おう、もう上がりか。<br>どうだ、今日の稼ぎ全部で、ひと勝負していかないか？</div>
+      <div class="lb-amt">${fmt(amt)}</div><div style="font-size:13px;opacity:.8">丁（偶数）か半（奇数）か。当たれば日当は2倍だ</div>
+      <div class="row"><button type="button" class="main" data-g="yes">勝負する</button><button type="button" data-g="no">断って帰る</button></div>`);
+    document.body.appendChild(ov);
+    ov.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const g=b.dataset.g;
+      if(g==='no'){page(`<div class="say">……ふん、つまらん奴だ。<br>まあいい、気をつけて上がれよ。</div><div class="row"><button type="button" class="main" data-g="end">カジノへ戻る</button></div>`);return}
+      if(g==='end'){close();return}
+      if(g==='yes'){page(`<div class="say">よし。壺を振るぞ。<br>丁か、半か。</div><div class="lb-dice">🏺</div><div class="row"><button type="button" class="main" data-g="cho">丁（偶数）</button><button type="button" data-g="han">半（奇数）</button></div>`);return}
+      if(g==='cho'||g==='han'){
+        // 班長が8割勝つ（画面には出さない）
+        const win=Math.random()<.2,wantEven=(g==='cho')===win;let a,b2;do{a=1+Math.floor(Math.random()*6);b2=1+Math.floor(Math.random()*6)}while(((a+b2)%2===0)!==wantEven);
+        page(`<div class="say">勝負……！</div><div class="lb-dice" data-d>⚀⚀</div>`);
+        const el=ov.querySelector('[data-d]');let k=0;const iv=setInterval(()=>{el.textContent=D[1+Math.floor(Math.random()*6)]+D[1+Math.floor(Math.random()*6)];snd('tick');if(++k>14){clearInterval(iv);el.textContent=D[a]+D[b2];
+          const sum=a+b2,res=sum%2===0?'丁':'半';
+          if(win){Casino.add(amt);snd('win');const s=stats();s.earned+=amt;save(s);
+            page(`<div class="lb-dice">${D[a]}${D[b2]}</div><div class="say">${a}・${b2} の${res}……<br>ちっ、持ってるな。持っていけ。</div><div class="lb-amt">+${fmt(amt)}</div><div style="font-size:13px;opacity:.8">日当が2倍の ${fmt(amt*2)} になりました</div><div class="row"><button type="button" class="main" data-g="end">カジノへ戻る</button></div>`);
+            try{typeof Fx!=='undefined'&&Fx.win({net:amt,stake:amt,label:'班長に勝った！'})}catch(e){}}
+          else{const lose=Math.min(amt,Casino.chips());Casino.add(-lose);snd('lose');const s=stats();s.earned=Math.max(0,s.earned-amt);save(s);
+            page(`<div class="lb-dice">${D[a]}${D[b2]}</div><div class="say">${a}・${b2} の${res}。<br>残念だったな。今日の稼ぎは、全部いただいておく。</div><div class="lb-amt" style="color:#ff8a7a">−${fmt(lose)}</div><div class="row"><button type="button" class="main" data-g="end">カジノへ戻る</button></div>`)}
+        }},90)}
+    });
+  }
 
   function mount(el,{onMsg,onPay,only}={}){
     let game=null,job=null,left=0,raf=0;
@@ -150,7 +188,7 @@ const Labor=(()=>{
     function finish(){
       if(!game)return;const w=game.wage(),j=job;game=null;cancelAnimationFrame(raf);
       setTimeout(()=>{
-        const s=stats();s.earned+=w;s.shifts++;s.total+=w;const best=w>(s.best[j.id]||0);if(best)s.best[j.id]=w;save(s);
+        session+=w;const s=stats();s.earned+=w;s.shifts++;s.total+=w;const best=w>(s.best[j.id]||0);if(best)s.best[j.id]=w;save(s);
         if(w>0){Casino.add(w);snd('coin')}
         q('play').classList.add('lb-hide');const r=q('res');r.classList.remove('lb-hide');
         r.innerHTML=`<div>${j.icon} ${j.name} おつかれさん</div><div class="big">+${fmt(w)}</div><div style="font-size:13px;color:#b9b0a0">${best&&w>0?'自己ベスト！ ・ ':''}今日の稼ぎ ${fmt(s.earned)}</div><div style="display:flex;gap:8px"><button type="button" data-again="${j.id}">もう一度</button><button type="button" data-back>ほかの作業</button></div>`;
@@ -172,5 +210,5 @@ const Labor=(()=>{
     if(only)start(only);
     return{start,busy:()=>!!game};
   }
-  return{mount,JOBS,stats};
+  return{mount,JOBS,stats,offer,get session(){return session}};
 })();

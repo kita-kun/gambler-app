@@ -54,6 +54,8 @@ const {fmt,esc}=Casino;
 const say=(t,sub='',cls='')=>{const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')};
 const LINES=['よし、次だ。手を止めるな。','悪くない。その調子で稼いでこい。','……まあ、今日はこのくらいで勘弁してやる。','楽して稼げるところなんて、地上にはないぞ。'];
 Labor.mount($('work'),{onMsg:say,onPay:(w)=>{$('boss').textContent=w>=200?'ほう、やるじゃないか。上でその運を試してこい。':w>0?LINES[Math.floor(Math.random()*LINES.length)]:'それじゃ日当は出せないな。もう一回だ。'}});
+// 帰ろうとしたら、班長が今日の稼ぎで勝負を持ちかけてくる
+document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||Labor.session<=0)return;e.preventDefault();Labor.offer(()=>{location.href=a.href})});
 Casino.initPage();
 }
 </script>

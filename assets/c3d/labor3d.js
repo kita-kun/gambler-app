@@ -119,7 +119,7 @@
   addStation({id:'door-labor',name:'地下労働施設へ',verb:'階段を下りる',group:null,center:new THREE.Vector3(DOOR_C.x,0,DOOR_C.z),radius:0,reach:1.8,
     approach:new THREE.Vector3(DOOR_C.x,0,DOOR_C.z+1.2),use:()=>C3D.goArea('labor')});
   addStation({id:'door-up',name:'カジノへ戻る',verb:'階段を上がる',group:null,center:new THREE.Vector3(DOOR_L.x,0,DOOR_L.z),radius:0,reach:1.8,
-    approach:new THREE.Vector3(DOOR_L.x,0,DOOR_L.z-1.2),use:()=>C3D.goArea('casino')});
+    approach:new THREE.Vector3(DOOR_L.x,0,DOOR_L.z-1.2),use:()=>Labor.offer(()=>C3D.goArea('casino'))});
 
   // 作業場の席（座ると目の前の作業ができる）
   const JOB_POS={dig:DIG,stack:STK,sort:SRT};
