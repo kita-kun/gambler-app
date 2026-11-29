@@ -112,8 +112,17 @@ const Arena=(()=>{
               else if(Date.now()-hostTimers.turn>TURN_SEC*1000){M.log.push({s:turn,m:def.cpu(st,turn,rngOf(mix(M.seed,M.log.length+5000)))});M.timeouts=(M.timeouts||0)+1;ch=true;hostTimers.turn=Date.now()}}
             else if(!hostTimers.cpuAt){hostTimers.cpuAt=Date.now()+(FAST?30:def.cpuDelay||800)}
             else if(Date.now()>=hostTimers.cpuAt){hostTimers.cpuAt=0;M.log.push({s:turn,m:def.cpu(st,turn,rngOf(mix(M.seed,M.log.length+5000)))});ch=true;hostTimers.turn=Date.now()}}
+          else if(turn===-2){// 早い者勝ち（かるた）：だれでも取れる
+            if(hostTimers.simK!==M.log.length){hostTimers.simK=M.log.length;hostTimers.simAt=Date.now();hostTimers.plan=def.simCpu?def.simCpu(st,rngOf(mix(M.seed,M.log.length+7000)),M.players):null}
+            let done=false;
+            for(let i=0;i<M.players.length&&!done;i++){const P=M.players[i];if(P.cpu)continue;const pd=all[P.pid]&&all[P.pid].pend;
+              if(pd&&pd.mid===M.id&&pd.k===M.log.length&&def.check(st,i,pd.m)){M.log.push({s:i,m:pd.m});done=true}}
+            const pl=hostTimers.plan;
+            if(!done&&pl&&Date.now()-hostTimers.simAt>=pl.ms&&def.check(st,pl.s,pl.m)){M.log.push({s:pl.s,m:pl.m});done=true}
+            if(!done&&Date.now()-hostTimers.simAt>(def.simTimeout||20000)){M.log.push({s:-1,m:{t:'skip'}});done=true}
+            if(done)ch=true}
           if(ch){const s2=replay(def,M);turn=def.turn(s2)}
-          if(turn<0){M.result=def.result(replay(def,M));M.phase='over';hostTimers.over=Date.now();ch=true}
+          if(turn===-1){M.result=def.result(replay(def,M));M.phase='over';hostTimers.over=Date.now();ch=true}
         }
         if(M.phase==='over'&&Date.now()-hostTimers.over>OVER_SEC*1000){H.match=null;H.round=(H.round||0)+1;ch=true}
       }
@@ -142,7 +151,7 @@ const Arena=(()=>{
     /* ---- 操作 ---- */
     function act(m){
       const M=H&&H.match;if(!M||M.phase!=='play')return;const mi=M.players.findIndex(p=>p.pid===myId);if(mi<0)return;
-      const st=replay(def,M);if(def.turn(st)!==mi||!def.check(st,mi,m))return;
+      const st=replay(def,M),tn=def.turn(st);if((tn!==mi&&tn!==-2)||!def.check(st,mi,m))return;
       if(isHost()){M.log.push({s:mi,m});hostTimers.turn=Date.now();bump();hostTick();publish()}
       else{me.pend={mid:M.id,k:M.log.length,m};publish()}
     }
@@ -186,7 +195,7 @@ const Arena=(()=>{
       let st='',sub='';
       if(!M){const n=H.seats.filter(Boolean).length;st=mySeat>=0?(me.ready===H.round?'ほかの人の準備を待っています':'「準備OK」を押すと始まります'):'空いている席に座ると参加できます';sub=`${n}/${def.max}人（${def.min}人から）・ 席の全員が準備OKで開始 ・ 勝ったら参加費の合計から取り分`}
       else if(M.phase==='bet'){if(!betSeenAt)betSeenAt=Date.now();const left=Math.max(0,BET_SEC-Math.floor((Date.now()-betSeenAt)/1000));st=`まもなく開始（あと${left}秒）`;sub='観戦の人は、勝つと思うプレイヤーに賭けられます'}
-      else if(M.phase==='play'){betSeenAt=0;const P=M.players[turn];st=turn===inMatch?'あなたの番です':P?`${P.nm} の番`:'';sub=def.statusText?def.statusText(state,turn,inMatch):''}
+      else if(M.phase==='play'){betSeenAt=0;const P=M.players[turn];st=turn===-2?'早い者勝ち！':turn===inMatch?'あなたの番です':P?`${P.nm} の番`:'';sub=def.statusText?def.statusText(state,turn,inMatch):''}
       else{st='試合終了';sub=M.result&&M.result.text||''}
       setHtml(q('status'),`${esc(st)}<small>${esc(sub)}</small>`);
       // 観戦の賭け
@@ -198,7 +207,7 @@ const Arena=(()=>{
       // 盤面
       const vEl=q('view');
       if(M&&M.phase!=='bet'&&state){if(!view||view.mid!==M.id){vEl.innerHTML='';view=def.view(vEl);view.mid=M.id}
-        view.render(state,{me:inMatch,turn,players:M.players,canAct:M.phase==='play'&&turn===inMatch&&inMatch>=0&&!(me.pend&&me.pend.mid===M.id&&me.pend.k===M.log.length),act,phase:M.phase})}
+        view.render(state,{me:inMatch,turn,players:M.players,canAct:M.phase==='play'&&(turn===inMatch||turn===-2)&&inMatch>=0&&!(me.pend&&me.pend.mid===M.id&&me.pend.k===M.log.length),act,phase:M.phase})}
       else if(!M&&view){view=null;vEl.innerHTML=def.lobbyHtml?def.lobbyHtml():''}
       else if(!M&&!vEl.innerHTML&&def.lobbyHtml)vEl.innerHTML=def.lobbyHtml();
       // 結果
