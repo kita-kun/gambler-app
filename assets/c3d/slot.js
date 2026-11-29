@@ -79,7 +79,7 @@
     // 途中は適当な絵柄
     R0.plates.forEach((p,k)=>{if(Math.abs(k-idx)>1&&Math.abs(k-idx)<N-1)p.material=symMat[SYMS[Math.floor(rnd()*6)]]});
     setGrid(R0,idx,col);
-    const end=-idx*STEP;
+    const end=idx*STEP;// 正面に来るのは角度が回転と同じ板（idx）
     let target=reverse?end+Math.PI*2*3:end-Math.PI*2*(4+r);
     if(!reverse)while(target>R0.rot-Math.PI*2*3)target-=Math.PI*2;else while(target<R0.rot+Math.PI*2*2)target+=Math.PI*2;
     const from=R0.rot;
