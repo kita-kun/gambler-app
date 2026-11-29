@@ -53,15 +53,17 @@ const Keiba=(()=>{
     const dd=Math.abs(C.dist-h.best);
     return{dist:dd<350?'◎':dd<800?'○':'△',surf:mark(.5+.5*h.surf*(C.surface==='芝'?1:-1)),mud:C.gi>0?mark(h.mud):''};
   }
+  // 48頭はずっと同じ馬：能力・脚質・得意距離・芝ダート・道悪はそれぞれ固定
+  const HORSES=NAMES.map((name,i)=>{const r=rng(i*9973+101);return{name,base:Math.round(58+r()*40),style:STYLES[Math.floor(r()*4)],best:Math.round((1000+r()*2400)/100)*100,surf:Math.round((r()*2-1)*100)/100,mud:r()}});
   const cache=new Map();
   function race(n){
     if(cache.has(n))return cache.get(n);
     const r=rng(n*7919+13);
-    const pool=[...NAMES];const horses=[];
+    const pool=[...HORSES.keys()];const horses=[];
     for(let i=0;i<N;i++){
-      const nm=pool.splice(Math.floor(r()*pool.length),1)[0];
-      horses.push({no:i+1,name:nm,rating:Math.round(55+r()*45),style:STYLES[Math.floor(r()*4)],cond:r(),silk:SILKS[i],
-        best:Math.round((1000+r()*2400)/100)*100,surf:Math.round((r()*2-1)*100)/100,mud:r()});
+      const id=pool.splice(Math.floor(r()*pool.length),1)[0],B=HORSES[id];
+      // その日の出来（レーティングの上下）と調子（見えない）
+      horses.push({no:i+1,id,name:B.name,rating:Math.max(50,Math.min(100,B.base+Math.round((r()-.5)*10))),style:B.style,cond:r(),silk:SILKS[i],best:B.best,surf:B.surf,mud:B.mud});
     }
     const C=conditions(n);
     const R={n,no:(n%12)+1,title:TITLES[Math.floor(r()*TITLES.length)],...C,cond:C,horses};
@@ -93,7 +95,7 @@ const Keiba=(()=>{
     }
     H.forEach(h=>{if(h.ft==null)h.ft=T+(1-h.d)*40});
     const order=H.map((h,i)=>i).sort((a,b)=>H[a].ft-H[b].ft);
-    return{DT,H,order,ft:H.map(h=>h.ft)};
+    return{DT,H,order,ft:H.map(h=>h.ft),base};
   }
   // レース中の位置（1を超えたら少し流してから止まる）
   function pos(R,i,rt){
@@ -119,6 +121,36 @@ const Keiba=(()=>{
   const startP=R=>((1-R.laps%1)%1);
   function horseAt(R,i,rt){const d=pos(R,i,rt),dc=Math.min(d,1.08),p=startP(R)+dc*R.laps,p2=p+.002;
     const pt=point(p,laneOf(i,d)),pt2=point(p2,laneOf(i,d+.002/R.laps));return{d,x:pt.x,z:pt.z,dir:Math.atan2(pt2.x-pt.x,pt2.z-pt.z)}}
+  /* ---- 戦績：過去のレースをさかのぼって、その馬が出たレースを集める ---- */
+  const sums=new Map();
+  function summary(n){
+    if(sums.has(n))return sums.get(n);
+    const R=race(n),p=Array(N).fill(0);for(const e of R.cpu)p[e.no-1]+=e.amt;const T=p.reduce((a,b)=>a+b,0);
+    const odds=p.map(v=>Math.max(1,Math.floor(T*.8/v*10)/10)),rank=odds.map(o=>1+odds.filter(x=>x<o).length);
+    const S={n,no:R.no,title:R.title,dist:R.dist,cat:R.cat,surface:R.surface,icon:R.icon,weather:R.weather,going:R.going,turf:R.turf&&R.turf.name,
+      ids:R.horses.map(h=>h.id),order:R.sim.order,ft:R.sim.ft,base:R.sim.base,odds,rank};
+    sums.set(n,S);if(sums.size>3000)sums.delete(sums.keys().next().value);return S;
+  }
+  // 実際の競馬っぽいタイム（秒）に直す
+  // 勝ち馬のタイムを基準に、着差はぎゅっと縮めて実際のレースくらいに
+  const realTime=(S,i)=>{const w=S.order[0],tw=S.ft[w]*1.05*S.dist/(16.6*S.base);return tw+(S.ft[i]-S.ft[w])*.32};
+  function margin(sec){// 着差（秒）を競馬の言い方に
+    if(sec<.04)return 'ハナ';if(sec<.08)return 'アタマ';if(sec<.12)return 'クビ';
+    const b=Math.round(sec/.17*2)/2;if(b>10)return '大差';
+    const w=Math.floor(b),h=b-w;return `${w?w:''}${h?(w?' ':'')+'1/2':''}馬身`;
+  }
+  const fmtTime=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
+  function history(id,max=10){
+    const P=phase(),from=P.ph==='result'?P.n:P.n-1,out=[];
+    for(let n=from;n>from-500&&out.length<max;n--){
+      const S=summary(n),i=S.ids.indexOf(id);if(i<0)continue;
+      const place=S.order.indexOf(i)+1,win=S.order[0],sec=S.order[1];
+      const prev=place===1?sec:S.order[place-2];
+      const gap=Math.abs(realTime(S,i)-realTime(S,prev));
+      out.push({n,ago:Math.round((P.n-n)*PERIOD/60),S,no:i+1,place,pop:S.rank[i],odds:S.odds[i],time:realTime(S,i),margin:margin(gap),behind:place===1?0:realTime(S,i)-realTime(S,win)});
+    }
+    return out;
+  }
   const condText=R=>`${R.surface} ${R.dist}m（${R.cat}）・ ${R.icon} ${R.weather} ・ 馬場 ${R.going}${R.turf?` ・ 芝 ${R.turf.name}（${R.turf.note}）`:''}`;
 
   // CPU の賭け：見た目の強さ（レーティング）で人気が決まる。体調（cond）は見えないので穴馬が来ることも
@@ -313,6 +345,12 @@ const Keiba=(()=>{
 .kb-feed .u{color:#9fd8ff}.kb-feed .me{color:#7dff9a}
 .kb-res{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.kb-res span{padding:4px 10px;border-radius:10px;background:rgba(0,0,0,.3)}
 .kb-hide{display:none!important}
+.kb-hn{font:inherit;font-weight:700;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted rgba(217,178,95,.7);text-underline-offset:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb>*{min-width:0}.kb-prof{min-width:0;border:1px solid rgba(217,178,95,.6);border-radius:12px;padding:8px 10px;background:rgba(0,0,0,.3);display:flex;flex-direction:column;gap:5px}
+.kb-ph{display:flex;align-items:center;gap:8px}.kb-ph b{font-size:17px;flex:1}.kb-ph .x{font:inherit;font-size:12px;font-weight:700;min-height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(255,255,255,.3);background:none;color:inherit;cursor:pointer}
+.kb-hwrap{overflow-x:auto}.kb-hist{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kb-hist th{color:var(--muted,#c9b99a);font-weight:700;text-align:left;padding:2px 5px}.kb-hist td{padding:3px 5px;border-top:1px solid rgba(255,255,255,.08)}
+.kb-hist tr.p1 td{background:rgba(255,215,90,.18)}.kb-hist tr.p2 td,.kb-hist tr.p3 td{background:rgba(255,255,255,.06)}
 .kb-c{gap:5px}.kb-c .kb-tbl td{padding:1px 4px}.kb-c .kb-name small{display:inline;margin-left:6px}.kb-c .kb-no{width:22px;height:22px}.kb-c .kb-odds{font-size:15px}.kb-c .kb-tbl button{min-height:28px}.kb-c .kb-feed{max-height:3.4em}
 .kb-tabs{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 .kb-tabs button{font:inherit;font-weight:700;font-size:13px;min-height:32px;padding:0 10px;border-radius:16px;border:1px solid rgba(217,178,95,.5);background:none;color:inherit;cursor:pointer}
@@ -350,6 +388,7 @@ const Keiba=(()=>{
       <div class="kb-pop kb-hide" data-k="pop"></div>
       <div class="kb-amt" data-k="amt">${[100,500,1000,5000].map(v=>`<button type="button" data-a="${v}">${fmt(v)}</button>`).join('')}<input type="number" min="1" inputmode="numeric" placeholder="金額" data-k="ain"><button type="button" data-a="all">全額</button></div>
       <div class="kb-my" data-k="my"></div>
+      <div class="kb-prof kb-hide" data-k="prof"></div>
       <div class="kb-res kb-hide" data-k="res"></div>
       <div class="kb-feed" data-k="feed"></div></div>`;
     const q=k=>el.querySelector(`[data-k="${k}"]`);
@@ -364,11 +403,24 @@ const Keiba=(()=>{
       const tb=e.target.closest('[data-type]');if(tb){type=tb.dataset.type;sel=[];ls.set('keiba-type',type);sig='';render(phase());return}
       const b=e.target.closest('[data-bet]');if(b){bet(b.dataset.bet);if(TY[type].n>1){sel=[];sig=''}render(phase());return}
       const s=e.target.closest('[data-sel]');if(s){const no=+s.dataset.sel,i=sel.indexOf(no);if(i>=0)sel.splice(i,1);else if(sel.length<TY[type].n)sel.push(no);else{sel[sel.length-1]=no}sig='';render(phase());return}
+      const hb=e.target.closest('[data-horse]');if(hb){showProf(+hb.dataset.horse);return}
+      if(e.target.closest('[data-profx]')){q('prof').classList.add('kb-hide');return}
       if(e.target.closest('[data-clear]')){sel=[];sig='';render(phase());return}
       const pk=e.target.closest('[data-pick]');if(pk){sel=pk.dataset.pick.split('-').map(Number);sig='';render(phase());return}
       const c=e.target.closest('[data-cancel]');if(c){cancel(c.dataset.cancel);onMsg&&onMsg('賭けを取り消しました','');return}
       if(e.target.closest('[data-pass]')){const v=prompt('合言葉（空欄で「みんなの競馬場」）',pass);if(v!==null)connect(v.trim())}
     });
+    function showProf(i){
+      const P=phase(),R=race(P.n),h=R.horses[i],B=HORSES[h.id],hs=history(h.id,10);
+      const cnt=[1,2,3].map(k=>hs.filter(x=>x.place===k).length),out=hs.length-cnt[0]-cnt[1]-cnt[2];
+      const surfT=B.surf>.35?'芝向き':B.surf<-.35?'ダート向き':'芝・ダートどちらも',mudT=B.mud>=.66?'得意':B.mud>=.33?'ふつう':'苦手';
+      const el2=q('prof');el2.classList.remove('kb-hide');
+      el2.innerHTML=`<div class="kb-ph"><span class="kb-no" style="background:${h.silk[0]};color:${h.silk[1]}">${h.no}</span><b>${esc(h.name)}</b><button type="button" class="x" data-profx aria-label="閉じる">閉じる</button></div>
+        <div class="kb-desc" style="text-align:left">${h.style} ・ 得意距離 ${B.best}m前後 ・ ${surfT} ・ 道悪 ${mudT}</div>
+        <div class="kb-desc" style="text-align:left">直近${hs.length}戦：<b>${cnt[0]}-${cnt[1]}-${cnt[2]}-${out}</b>（1着-2着-3着-着外）${hs.length?` ・ 平均 ${(hs.reduce((a,x)=>a+x.place,0)/hs.length).toFixed(1)}着`:''}</div>
+        ${hs.length?`<div class="kb-hwrap"><table class="kb-hist"><thead><tr><th>いつ</th><th>着順</th><th>人気</th><th>単勝</th><th>条件</th><th>レース</th><th>タイム</th><th>着差</th></tr></thead><tbody>${hs.map(x=>`<tr class="p${x.place<=3?x.place:''}"><td>${x.ago<60?x.ago+'分前':Math.floor(x.ago/60)+'時間前'}</td><td><b>${x.place}</b>/8</td><td>${x.pop}</td><td>${x.odds.toFixed(1)}</td><td>${x.S.surface==='芝'?'芝':'ダ'}${x.S.dist} ${x.S.icon}${x.S.going}</td><td>第${x.S.no}R ${esc(x.S.title)}</td><td>${fmtTime(x.time)}</td><td>${x.place===1?`<b>${x.margin}</b>`:x.margin}${x.place>1?` <small style="opacity:.7">(+${x.behind.toFixed(1)})</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="kb-desc">まだ戦績がありません</div>'}`;
+      el2.scrollIntoView({block:'nearest',behavior:'smooth'});
+    }
     const seenFeed=[];let lastUserB={};
     function render(P){
       if(!el.isConnected)return false;
@@ -397,7 +449,7 @@ const Keiba=(()=>{
             else{const si=sel.indexOf(no);act=`<button type="button" class="${si>=0?'sel':''}" data-sel="${no}">${si>=0?(T.ord?['1着','2着','3着'][si]:'✓ 選択'):'選ぶ'}</button>`}
           }
           return `<tr class="${place===1?'win':''}"><td><span class="kb-no" style="background:${h.silk[0]};color:${h.silk[1]}">${h.no}</span></td>
-            <td class="kb-name">${esc(h.name)}<small>${h.style} ・ 距${h.marks.dist} ${R.surface==='芝'?'芝':'ダ'}${h.marks.surf}${h.marks.mud?` 重${h.marks.mud}`:''}${place&&place<=3?` ・ <b style="color:${place===1?'#ffd75a':'inherit'}">${place}着</b>`:''}</small></td>
+            <td class="kb-name"><button type="button" class="kb-hn" data-horse="${i}" title="直近10レースの戦績">${esc(h.name)}</button><small>${h.style} ・ 距${h.marks.dist} ${R.surface==='芝'?'芝':'ダ'}${h.marks.surf}${h.marks.mud?` 重${h.marks.mud}`:''}${place&&place<=3?` ・ <b style="color:${place===1?'#ffd75a':'inherit'}">${place}着</b>`:''}</small></td>
             <td class="kb-rank">${rk}</td><td class="kb-odds${rk===1&&type!=='fuku'?' fav':''}" style="${type==='fuku'?'font-size:14px;white-space:nowrap':''}">${odds[i]}</td>
             <td class="kb-who">${ow.slice(0,2).map(w=>`👤${esc(w.name)}`).join(' ')}${ow.length>2?` 他${ow.length-2}`:''}</td>
             <td class="kb-mine">${mm?fmt(mm):''}</td><td>${act}</td></tr>`}).join('');
@@ -436,7 +488,7 @@ const Keiba=(()=>{
   // 合言葉（空欄＝みんなの競馬場）で自動でつなぐ
   setTimeout(()=>{if(status==='off'&&!ls.get('keiba-offline'))connect(pass)},300);
 
-  return{phase,race,pos,point,horseAt,startP,condText,TRACK,TYPES,pools:(R,P)=>pools(R,P||phase()),oddsRange:(d,t,c)=>oddsRange(d,t,c),payOdds,winners,mountUI,connect,place,cancel,
+  return{phase,race,pos,point,horseAt,startP,condText,history,HORSES,TRACK,TYPES,pools:(R,P)=>pools(R,P||phase()),oddsRange:(d,t,c)=>oddsRange(d,t,c),payOdds,winners,mountUI,connect,place,cancel,
     get skew(){return skew},get synced(){return synced},syncClock,
     onTick:f=>listeners.push(f),onSettle:f=>settleL.push(f),
     get my(){return my},get others(){return others},get status(){return status},get pass(){return pass},
