@@ -7,6 +7,7 @@ Arena.register((()=>{
   function next(st){for(let k=0;k<st.n*2;k++){st.cur=(st.cur+1)%st.n;if(st.rest[st.cur]>0){st.rest[st.cur]--;st.msg.unshift(`${st.names[st.cur]} は1回休み`);continue}return}}
   return{
     id:'sugoroku',name:'双六',icon:'🎯',min:2,max:4,cpuDelay:900,
+    howto:['自分の番になったら「🎲 サイコロを振る」を押すだけ。駒は自動で進みます','止まったマスの色で何が起きるかわかります：緑＝進む、赤＝戻る、紫＝休み・もう1回、濃い赤＝ふりだし','ゴール（36マス目）はぴったりの目で。多すぎた分は戻ります','だれかがゴールした時点で終わり。順位で取り分が決まります'],
     desc:'サイコロでゴールをめざす。止まったマスで進む・戻る・休み',
     rules:`<p>順番にサイコロを振り、36マス目のゴールをめざします。</p><ul><li>止まったマスの指示（進む・戻る・1回休み・もう1回・ふりだしに戻る）に従います</li><li>ゴールはぴったりの目で。多い分ははね返ります</li><li>だれかがゴールしたら終了。残りはゴールに近い順の順位</li><li>取り分：2人なら1位が全部、3人なら70%・30%、4人なら60%・30%・10%</li></ul>`,
     init(n,rnd,M){return{n,pos:Array(n).fill(0),rest:Array(n).fill(0),cur:0,last:null,win:-1,msg:[],names:M.players.map(p=>p.nm)}},

@@ -5,6 +5,7 @@ Arena.register((()=>{
   const rankOf=c=>c>>2;
   return{
     id:'memory',name:'トランプ（神経衰弱）',icon:'🃏',min:2,max:4,cpuDelay:1100,
+    howto:['自分の番では、伏せたカードを2枚タップしてめくります','同じ数字ならもらえて、もう一度めくれます。違ったら次の人の番','めくられたカードの位置を覚えておくのがコツ。CPUもけっこう覚えています','全部なくなったら、取った枚数がいちばん多い人の勝ち'],
     desc:'伏せたカードを2枚めくって同じ数字を当てる。記憶力勝負',
     rules:`<p>伏せた36枚（A〜9の4スート）から、順番に2枚めくります。</p><ul><li>同じ数字ならその2枚をもらい、もう一度めくれます</li><li>違ったら元に戻して次の人の番</li><li>全部なくなったら、取った枚数がいちばん多い人の勝ち（同じ枚数なら分け合い）</li></ul>`,
     init(n,rnd){const d=[...Array(N).keys()];for(let i=N-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return{n,cards:d,gone:Array(N).fill(-1),open:[],cur:0,got:Array(n).fill(0),seen:{},last:null}},

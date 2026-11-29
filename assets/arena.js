@@ -32,6 +32,10 @@ const Arena=(()=>{
 .ar-view{min-height:40px}
 .ar-res{text-align:center;padding:8px;border-radius:12px;background:rgba(0,0,0,.3)}.ar-res b{font-size:17px}.ar-res .plus{color:#7dff9a}.ar-res .minus{color:#ff8a7a}
 .ar-hide{display:none!important}
+.ar-how{padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid rgba(217,178,95,.5);font-size:13px;line-height:1.65;max-height:60vh;overflow:auto}
+.ar-how h4{margin:4px 0;font-size:15px;color:#f7d774}.ar-how ol{margin:4px 0 8px;padding-left:1.4em}.ar-how li{margin:2px 0}
+.ar-how details{margin:6px 0;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.25)}.ar-how summary{cursor:pointer;font-weight:700}.ar-how details ul{padding-left:1.3em}
+.ar-top b button{font-size:12px!important;min-height:26px!important;padding:0 10px!important;margin-left:6px;vertical-align:middle}
 .ar select{font:inherit;border-radius:14px;padding:3px 8px;background:rgba(0,0,0,.3);color:inherit;border:1px solid rgba(217,178,95,.5)}`;
   if(!document.getElementById('arcss')){const st=document.createElement('style');st.id='arcss';st.textContent=css;document.head.appendChild(st)}
 
@@ -45,7 +49,15 @@ const Arena=(()=>{
     let betAmt=Math.max(10,+ls.get('arena-bet')||100),hostTimers={},betSeenAt=0,overSeenAt=0,lastLogLen=-1,view=null,state=null,stateKey='';
     const isHost=()=>!room||room.isHub;
     el.innerHTML=`<div class="ar">
-      <div class="ar-top"><b>${def.icon} ${esc(def.name)}</b><span class="ar-net" data-k="net"></span></div>
+      <div class="ar-top"><b>${def.icon} ${esc(def.name)} <button type="button" class="ghost" data-k="howbtn" aria-expanded="false">❓ 遊び方</button></b><span class="ar-net" data-k="net"></span></div>
+      <div class="ar-how ar-hide" data-k="how">
+        <h4>${def.icon} ${esc(def.name)}の遊び方</h4>
+        <ol>${(def.howto||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+        <details><summary>ルールをくわしく</summary>${def.rules||''}</details>
+        <h4>始め方と賭け方（全ゲーム共通）</h4>
+        <ol><li>空いている席の「座る」→「準備OK」。席の全員が準備OKになると始まります（${def.min}〜${def.max}人）</li><li>人数が足りなければ、部屋の親が空席に「CPUを入れる」</li><li>賭け金（1人あたり）は、席にいる人ならだれでも好きな金額に変えられます。変えると全員の準備OKはやり直し</li><li>全員の賭け金の合計を、結果に応じて分けます。観戦している人は、始まる前の15秒間に勝つと思う人に賭けられます</li><li>自分の番で45秒なにもしないと、CPUが代わりに打ちます</li></ol>
+        <div style="text-align:center"><button type="button" data-k="howclose">閉じる</button></div>
+      </div>
       <div class="ar-seats" data-k="seats"></div>
       <div class="ar-line" data-k="host"></div>
       <div class="ar-status" data-k="status"></div>
@@ -54,6 +66,10 @@ const Arena=(()=>{
       <div class="ar-res ar-hide" data-k="res"></div></div>`;
     const q=k=>el.querySelector(`[data-k="${k}"]`);
     const setHtml=(n,h)=>{if(n._h!==h){n._h=h;n.innerHTML=h}};
+    // 遊び方：初めてのゲームでは最初から開いておく
+    const howOpen=on=>{q('how').classList.toggle('ar-hide',!on);q('howbtn').setAttribute('aria-expanded',on);q('howbtn').textContent=on?'❓ 遊び方を閉じる':'❓ 遊び方'};
+    q('howbtn').onclick=()=>howOpen(q('how').classList.contains('ar-hide'));q('howclose').onclick=()=>howOpen(false);
+    {const seen=ls.get('arena-howto')||{};if(!seen[gid]){howOpen(true);seen[gid]=1;ls.set('arena-howto',seen)}}
     const say=(t,s='',c='')=>onMsg&&onMsg(t,s,c);
 
     /* ---- 通信 ---- */
