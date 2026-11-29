@@ -178,7 +178,7 @@
   }
   painting(-ROOM.x+.06,2.6,-7,Math.PI/2,1.8,1.2,0);painting(-ROOM.x+.06,2.6,7.5,Math.PI/2,1.4,1.8,1);painting(-ROOM.x+.06,2.8,-3.2,Math.PI/2,1.2,.9,4);
   painting(ROOM.x-.06,2.6,-9.5,-Math.PI/2,1.8,1.2,2);painting(ROOM.x-.06,2.6,10,-Math.PI/2,1.4,1.8,3);
-  painting(-9,2.7,ROOM.z-.06,Math.PI,2.2,1.4,5);painting(9,2.7,ROOM.z-.06,Math.PI,2.2,1.4,0);
+  painting(9,2.7,ROOM.z-.06,Math.PI,2.2,1.4,0);// 手前の壁の左（x=-9）は遊技場へのドア
   // 奥の壁：左（x=-12）は地下労働へのドア、右（x=12）は競馬場へのドア
 
   /* ---- 入口の扉（手前の壁） ---- */

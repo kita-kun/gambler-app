@@ -15,7 +15,7 @@ const HubRoom=(()=>{
       p.on('disconnected',()=>{if(!closed&&peer===p)setTimeout(()=>{try{p.reconnect()}catch(e){}},1000)});
       p.on('connection',c=>{
         c.on('open',()=>{conns.set(c.peer,c);seenAt[c.peer]=Date.now();try{c.send({t:'peers',s:all()})}catch(e){}});
-        c.on('data',d=>{if(d&&d.t==='p'&&d.s&&typeof d.s==='object'&&JSON.stringify(d.s).length<8000){states[c.peer]=d.s;seenAt[c.peer]=Date.now();broadcast();fire()}});
+        c.on('data',d=>{if(d&&d.t==='p'&&d.s&&typeof d.s==='object'&&JSON.stringify(d.s).length<60000){states[c.peer]=d.s;seenAt[c.peer]=Date.now();broadcast();fire()}});
         const gone=()=>{if(!conns.has(c.peer)&&!states[c.peer])return;conns.delete(c.peer);delete states[c.peer];broadcast();fire()};
         c.on('close',gone);c.on('error',gone);
       });
@@ -54,6 +54,7 @@ const HubRoom=(()=>{
       set(s){myState=s;if(isHub)broadcast();else if(hubConn&&hubConn.open)try{hubConn.send({t:'p',s:myState})}catch(e){}},
       onPeers(h){handlers.push(h);fire()},
       get id(){return me},
+      get isHub(){return isHub},
       leave(){closed=true;clearInterval(beat);try{peer&&peer.destroy()}catch(e){}}
     };
     return connect(5).then(ok=>{if(!ok)throw new Error('fail');return api});
