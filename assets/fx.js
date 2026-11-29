@@ -20,6 +20,8 @@ const Fx=(()=>{
     big(){[72,76,79,84,79,84,88].forEach((n,i)=>tone(N(n),i*.11,.3,'square',.09));[48,55,60].forEach((n,i)=>tone(N(n),i*.33,.5,'triangle',.2));for(let i=0;i<8;i++)setTimeout(sounds.coin,300+i*140)},
     kakutei(){[60,64,67,72,76,79,84,88].forEach((n,i)=>tone(N(n),i*.045,.22,'square',.07));setTimeout(()=>{tone(N(96),0,.9,'sine',.22);tone(N(103),0,.9,'sine',.12)},380)},
     reachwin(){tone(N(40),0,.5,'sawtooth',.18,.4);tone(N(28),0,.6,'square',.12,.5);setTimeout(()=>{[79,83,86,91,95,98].forEach((n,i)=>tone(N(n),i*.05,.35,'square',.09));tone(N(103),.32,.8,'sine',.2)},180)},
+    fanfare(){[[67,0,.16],[72,.18,.16],[76,.36,.16],[79,.54,.5],[76,.98,.16],[79,1.16,.8]].forEach(([n,t,d])=>{tone(N(n),t,d,'sawtooth',.07);tone(N(n+12),t,d,'square',.03)})},
+    gate(){tone(90,0,.25,'square',.2,.5);tone(140,.02,.2,'sawtooth',.12,.4)},
     gulp(){tone(260,0,.12,'sine',.22,.5);tone(220,.16,.14,'sine',.2,.5)},
     cheers(){tone(N(96),0,.5,'sine',.12);tone(N(100),.05,.5,'sine',.1);tone(N(103),.1,.6,'triangle',.06)},
     heart(){tone(55,0,.18,'sine',.35);tone(50,.2,.22,'sine',.28)},

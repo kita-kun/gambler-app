@@ -141,7 +141,7 @@ const Avatar=(()=>{
   setView(view);paintTag();
   if(!name)setTimeout(openName,800);
 
-  return{ITEMS,makeItem,get inv(){return inv},buy(id){const it=ITEMS.find(x=>x.id===id);if(!it||inv.owned.includes(id))return false;inv.owned.push(id);inv.equip[it.slot]=id;saveInv();return true},
+  return{group:A,ITEMS,makeItem,get inv(){return inv},buy(id){const it=ITEMS.find(x=>x.id===id);if(!it||inv.owned.includes(id))return false;inv.owned.push(id);inv.equip[it.slot]=id;saveInv();return true},
     equip:equipToggle,openWard,
     get view(){return view},setView,get name(){return name}};
 })();

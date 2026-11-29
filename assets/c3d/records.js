@@ -3,7 +3,7 @@ const Rec=(()=>{
   const {THREE,canvasTex,mat,addStation,addObstacle,say}=C3D;
   const {fmt,esc,ls}=Casino;
   const KEY='c3d-rec';
-  const GAMES=[['roulette','ルーレット'],['sicbo','シックボー'],['baccarat','バカラ'],['blackjack','ブラックジャック'],['slot','スロット']];
+  const GAMES=[['roulette','ルーレット'],['sicbo','シックボー'],['baccarat','バカラ'],['blackjack','ブラックジャック'],['slot','スロット'],['keiba','競馬']];
   const blank=()=>({games:{},recent:[],rou:[],bac:[],dice:[],jp:0,bar:{n:0,spent:0,last:''},peak:Casino.chips(),since:Date.now()});
   let D=ls.get(KEY);if(!D||typeof D!=='object'||!D.games)D=blank();
   const subs=[];

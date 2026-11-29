@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>競馬</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/casino.css">
+<style>
+/* VOICE: 場内アナウンスが響く、晴れた日の競馬場。
+   IDEA: 上から見たコースを8頭が回り、オッズ板の数字が賭けで動く。
+   COLOUR and TYPE: 芝の緑とダートの砂色、枠色（白黒赤青黄緑橙桃）。 */
+.track{position:relative;width:100%;max-width:820px;margin:0 auto;border-radius:18px;overflow:hidden;border:2px solid var(--line);background:#2f6a32}
+.track canvas{display:block;width:100%;height:auto}
+.live{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;min-height:28px}
+.live span{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:6px;font-weight:900;font-size:14px;border:1px solid rgba(0,0,0,.4)}
+.live em{font-style:normal;color:var(--muted);font-size:12px;align-self:center;margin-right:4px}
+.board{width:100%;max-width:820px;margin:0 auto;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:16px;padding:12px}
+</style>
+</head>
+<body>
+<main class="table">
+  <header>
+    <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>Keiba</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
+    <div class="bank"><span>チップ</span><b data-chips>1,000</b></div>
+  </header>
+  <div class="track"><canvas id="cv" width="820" height="420" aria-label="上から見たコース"></canvas></div>
+  <div class="live" id="live"></div>
+  <div class="msg" aria-live="polite"><p id="msg">馬を選んで単勝に賭けましょう<small>締切までなら何頭にでも賭けられます</small></p></div>
+  <section class="board" id="kb"></section>
+  <div class="dock"><footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer></div>
+</main>
+<div class="overlay hidden" id="rules" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="panel">
+    <button class="x" id="rulesClose" aria-label="閉じる">×</button>
+    <h2 id="rt">競馬のルール</h2>
+    <h3>流れ</h3>
+    <p>レースは2分30秒ごとに、遊んでいる全員で同じものが進みます。受付（90秒）→ レース（約40秒）→ 結果（15秒）。</p>
+    <h3>賭け方（単勝）</h3>
+    <ul><li>1着になる馬を当てます。金額を選んで、馬の「賭ける」を押します。何頭にでも、何回でも賭けられます</li><li>締切までは「取消」で戻せます</li><li>当たると「賭け金 × 単勝オッズ」が戻ります</li></ul>
+    <h3>オッズ（パリミュチュエル方式）</h3>
+    <ul><li>オッズは、全員の賭け金の合計から20%を引いた額を、その馬に賭けられた額で割ったものです。たくさん賭けられた馬ほどオッズが下がります</li><li>CPUの客（タナカさん、予想屋のテツ など）と、ほかのユーザーの賭けでオッズが刻々と変わります。締切の時点のオッズで払い戻されます</li><li>人気は見た目の実力で決まりますが、当日の調子は誰にも見えません。穴馬が勝つこともあります</li></ul>
+    <h3>脚質</h3>
+    <p>逃げ：最初から前へ ・ 先行：前のほう ・ 差し：後半に伸びる ・ 追込：最後に一気に。</p>
+    <h3>みんなで</h3>
+    <p>開くと自動で「みんなの競馬場」につながり、ほかのユーザーの賭けが見えます。「合言葉」から仲間だけの競馬場にもできます。3Dカジノの競馬場とも同じレースです。</p>
+  </div>
+</div>
+<script async src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/casino.js"></script>
+<script src="assets/hubroom.js"></script>
+<script src="assets/keiba.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const {fmt,esc}=Casino;
+const say=(t,sub='',cls='')=>{const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')};
+Keiba.mountUI($('kb'),{onMsg:say});
+
+/* 上から見たコース */
+const cv=$('cv'),g=cv.getContext('2d'),W=cv.width,H=cv.height;
+const {A,Ri,W:TW}=Keiba.TRACK,SC=Math.min((W-40)/(2*(A+Ri+TW+1)),(H-30)/(2*(Ri+TW+1))),CX=W/2,CY=H/2;
+const px=(x,z)=>[CX+x*SC,CY+z*SC];
+function stadium(r){g.beginPath();g.moveTo(...px(-A,r));g.lineTo(...px(A,r));g.arc(CX+A*SC,CY,r*SC,Math.PI/2,-Math.PI/2,true);g.lineTo(...px(-A,-r));g.arc(CX-A*SC,CY,r*SC,-Math.PI/2,Math.PI/2,true);g.closePath()}
+function draw(P){
+  const R=Keiba.race(P.n);
+  g.fillStyle='#3b7d3a';g.fillRect(0,0,W,H);
+  for(let i=0;i<W;i+=40){g.fillStyle=i%80?'rgba(255,255,255,.03)':'rgba(0,0,0,.03)';g.fillRect(i,0,40,H)}
+  stadium(Ri+TW);g.fillStyle='#c9a26b';g.fill();
+  stadium(Ri);g.fillStyle='#4f9a4a';g.fill();
+  g.strokeStyle='#fff';g.lineWidth=2;stadium(Ri+TW);g.stroke();stadium(Ri);g.stroke();
+  // ゴール板
+  const [gx,gy]=px(0,Ri+TW+.6);g.fillStyle='#fff';g.fillRect(gx-2,gy-TW*SC-4,4,TW*SC+8);g.fillStyle='#d8262f';g.fillRect(gx-7,gy,14,7);
+  g.fillStyle='rgba(255,255,255,.85)';g.font='700 12px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.fillText('ゴール',gx,gy+20);
+  g.fillStyle='rgba(255,255,255,.7)';g.font='900 15px "Zen Kaku Gothic New",sans-serif';
+  g.fillText(`第${R.no}R ${R.title}`,CX,CY-8);g.font='700 13px "Zen Kaku Gothic New",sans-serif';
+  g.fillText(P.ph==='bet'?`発走まで ${Math.ceil(P.left)}秒`:P.ph==='race'?'レース中':'結果確定',CX,CY+14);
+  const rt=P.ph==='bet'?0:P.rt;
+  const hs=R.horses.map((h,i)=>({h,i,...Keiba.horseAt(R,i,rt)})).sort((a,b)=>a.d-b.d);
+  for(const o of hs){const [x,y]=px(o.x,o.z);
+    g.beginPath();g.ellipse(x,y,9,9,0,0,7);g.fillStyle=o.h.silk[0];g.fill();g.lineWidth=2;g.strokeStyle='rgba(0,0,0,.6)';g.stroke();
+    g.fillStyle=o.h.silk[1];g.font='900 11px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(o.h.no,x,y+.5);g.textBaseline='alphabetic'}
+  // 順位
+  const order=P.ph==='result'?R.sim.order:[...R.horses.keys()].sort((a,b)=>Keiba.pos(R,b,rt)-Keiba.pos(R,a,rt));
+  $('live').innerHTML=(P.ph==='bet'?'<em>枠順</em>':P.ph==='race'?'<em>いまの順位</em>':'<em>着順</em>')+(P.ph==='bet'?R.horses.map((h,i)=>i):order).map(i=>{const h=R.horses[i];return `<span style="background:${h.silk[0]};color:${h.silk[1]}">${h.no}</span>`}).join('');
+}
+let lastPh='';
+function frame(){const P=Keiba.phase();draw(P);
+  if(lastPh&&P.ph!==lastPh){
+    if(P.ph==='race'){Fx.sound('gate');say('スタートしました！','締切時点のオッズで確定しています')}
+    if(P.ph==='result'){const R=Keiba.race(P.n),w=R.sim.order[0];if(!(Keiba.my.r===P.n&&Object.keys(Keiba.my.b).length))say(`1着は ${w+1}番 ${R.horses[w].name}`,'次のレースの受付がもうすぐ始まります')}
+    if(P.ph==='bet')say('次のレースの受付が始まりました','馬を選んで単勝に賭けましょう');
+  }
+  if(P.ph==='bet'&&Math.ceil(P.left)===8&&lastLeft!==8)Fx.sound('fanfare');
+  lastLeft=Math.ceil(P.left);lastPh=P.ph;requestAnimationFrame(frame)}
+let lastLeft=0;
+Keiba.onSettle(({R,win,stake,pay,odds,net})=>{
+  const h=R.horses[win-1];
+  if(pay>0){say(`的中！ ${win}番 ${h.name}　+${fmt(pay)}`,`単勝 ${odds.toFixed(1)}倍 ・ 賭け ${fmt(stake)}`,'win');Fx.win({net,stake,label:`${win}番 ${h.name}`})}
+  else say(`はずれ　1着は ${win}番 ${h.name}`,`賭け ${fmt(stake)} ・ 単勝 ${odds.toFixed(1)}倍`,'lose');
+});
+Casino.initPage();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

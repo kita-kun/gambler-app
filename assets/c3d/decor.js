@@ -179,7 +179,7 @@
   painting(-ROOM.x+.06,2.6,-7,Math.PI/2,1.8,1.2,0);painting(-ROOM.x+.06,2.6,7.5,Math.PI/2,1.4,1.8,1);painting(-ROOM.x+.06,2.8,-3.2,Math.PI/2,1.2,.9,4);
   painting(ROOM.x-.06,2.6,-9.5,-Math.PI/2,1.8,1.2,2);painting(ROOM.x-.06,2.6,10,-Math.PI/2,1.4,1.8,3);
   painting(-9,2.7,ROOM.z-.06,Math.PI,2.2,1.4,5);painting(9,2.7,ROOM.z-.06,Math.PI,2.2,1.4,0);
-  painting(-12,3.0,-ROOM.z+.06,0,1.6,1.1,3);painting(12,3.0,-ROOM.z+.06,0,1.6,1.1,1);
+  painting(-12,3.0,-ROOM.z+.06,0,1.6,1.1,3);// 右奥の壁（x=12）は競馬場へのドア
 
   /* ---- 入口の扉（手前の壁） ---- */
   {

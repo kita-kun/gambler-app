@@ -107,7 +107,7 @@ const C3D=(()=>{
   const player={pos:new THREE.Vector3(0,1.6,11),yaw:0,pitch:-.05};
   let mode='walk',current=null,keys={},tweenCam=null,locked=false,tipsy=0;
   const look=new THREE.Vector3();
-  let camHook=null;
+  let camHook=null,bounds=null;// bounds: 歩ける範囲（競馬場など別のエリア用）
   function applyCam(dt){
     if(mode!=='walk'||tweenCam)return;
     if(camHook&&camHook(dt))return;
@@ -152,7 +152,8 @@ const C3D=(()=>{
     const sp=(keys.ShiftLeft?5.5:3.4)*dt;
     const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
     const nx=player.pos.x+(fx*f+(-fz)*s)*sp, nz=player.pos.z+(fz*f+fx*s)*sp;
-    const p=new THREE.Vector2(Math.max(-ROOM.x+.6,Math.min(ROOM.x-.6,nx)),Math.max(-ROOM.z+.6,Math.min(ROOM.z-.6,nz)));
+    const B=bounds||{x0:-ROOM.x+.6,x1:ROOM.x-.6,z0:-ROOM.z+.6,z1:ROOM.z-.6};
+    const p=new THREE.Vector2(Math.max(B.x0,Math.min(B.x1,nx)),Math.max(B.z0,Math.min(B.z1,nz)));
     for(const st of stations){const c=new THREE.Vector2(st.center.x,st.center.z);const d=p.distanceTo(c);if(d<st.radius){p.sub(c).setLength(st.radius).add(c)}}
     for(const o of obstacles){
       if(o.r){const c=new THREE.Vector2(o.x,o.z),rr=o.r+.3;if(p.distanceTo(c)<rr)p.sub(c).setLength(rr).add(c)}
@@ -166,7 +167,7 @@ const C3D=(()=>{
     if(mode!=='walk'){near=null;return}
     let best=null,bd=1e9;
     for(const st of stations){const d=st.dist?st.dist(player.pos):Math.hypot(player.pos.x-st.approach.x,player.pos.z-st.approach.z);if(d<st.reach&&d<bd){best=st;bd=d}}
-    if(best!==near){near=best;const p=$('prompt');p.classList.toggle('hidden',!near);if(near)p.innerHTML=`<b>${esc(near.name)}</b><span>${isTouch?'タップして座る':'クリックかEキーで座る'}</span>`}
+    if(best!==near){near=best;const p=$('prompt');p.classList.toggle('hidden',!near);if(near){const v=near.verb||'座る';p.innerHTML=`<b>${esc(near.name)}</b><span>${isTouch?'タップして'+v:'クリックかEキーで'+v}</span>`}}
   }
   $('prompt').addEventListener('click',()=>{if(near)sit(near)});
 
@@ -185,6 +186,7 @@ const C3D=(()=>{
   }
   async function sit(st){
     if(mode!=='walk')return;
+    if(st.use){st.use();return}// ドアなど：座らずに使う
     if(st.beforeSit&&st.beforeSit()===false)return;
     if(document.pointerLockElement)document.exitPointerLock();
     mode='sitting';current=st;$('prompt').classList.add('hidden');$('hint').classList.add('hidden');
@@ -235,6 +237,6 @@ const C3D=(()=>{
   $('hint').innerHTML=isTouch?'<b>左下をドラッグで歩く ・ 右側をドラッグで見回す</b><span>台に近づくと「座る」が出ます</span>':'<b>画面をクリックすると見回せます（WASDで移動・Shiftで走る）</b><span>台に近づいて Eキー で座る ・ Escキー で立つ</span>';
 
   return{THREE,scene,camera,renderer,canvasTex,mat,addStation,addObstacle,stations,ROOM,dealer,sign,tween,wait,say,isTouch,reduce,stand,player,
-    get tipsy(){return tipsy},set camHook(f){camHook=f},set tipsy(v){tipsy=Math.max(0,Math.min(1,v))},
+    get tipsy(){return tipsy},set bounds(b){bounds=b},set camHook(f){camHook=f},set tipsy(v){tipsy=Math.max(0,Math.min(1,v))},
     get mode(){return mode},get current(){return current}};
 })();

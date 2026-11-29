@@ -108,9 +108,11 @@ body.warding #cross,body.warding #prompt,body.warding #hint{display:none!importa
     <h3>遊ぶ</h3>
     <ul><li>台に近づくと「座る」が出ます。押すか E キーで座ると、目の前でゲームが始まります</li><li>立つときは「立つ」ボタンか Esc キー</li><li>ルーレット・シックボー・バカラ・ブラックジャック・スロット（5台）があります。ルールと配当は2D版と同じです</li><li>チップはほかのゲームと共通です</li><li>フロア中央の奥にある<b>記録ボード</b>に、遊んだ結果（ゲーム別の成績、最近の結果、ルーレットの出目、バカラの罫線など）が表示されます。近づいて「座る」で詳しく見られます</li></ul>
     <h3>フロアの案内</h3>
-    <ul><li>中央：噴水と記録ボード</li><li>左手前・左奥：ルーレット・シックボー、右手前・右奥：バカラ・ブラックジャック</li><li>奥の壁：スロット5台 ・ 右の壁：バー ・ 右手前：売店 ・ 左の壁：ラウンジと換金所</li></ul>
+    <ul><li>中央：噴水と記録ボード</li><li>左手前・左奥：ルーレット・シックボー、右手前・右奥：バカラ・ブラックジャック</li><li>奥の壁：スロット5台・右奥に競馬場へのドア ・ 右の壁：バー ・ 右手前：売店 ・ 左の壁：ラウンジと換金所</li></ul>
     <h3>バー</h3>
     <ul><li>カウンターに近づいて「座る」と、チップでお酒を買えます（ビール50〜シャンパン500）</li><li>バーテンダーが目の前のグラスに注いでくれます。「ひと口飲む」ボタン（PCはスペースキー）で飲み、1杯で3口。飲むほどほろ酔いになり、歩くと視界がゆれます</li><li>「隣の人におごる」で常連客（ケン・ミサキ・ゴロウ）に一杯おごれます。喜んで乾杯してくれて、高めのお酒だとスロット台の調子をこっそり教えてくれることも</li><li>オンライン中は、バーのスツールに座っているほかの人にもおごれます。相手の画面にバーテンダーが一杯注ぎ、相手が乾杯を返してくれます（席を離れていたら、次にバーに座ったときに出てきます）</li></ul>
+    <h3>競馬場</h3>
+    <ul><li>奥の壁の右側にある「🐎 競馬場」のドアから屋外の競馬場へ行けます。スタンド左の「🎰 カジノへ」のドアで戻れます</li><li>スタンド前で「観戦席」に座ると、8頭の単勝に賭けられます。レースは2分30秒ごと（受付90秒 → レース → 結果）で、目の前のコースを走ります</li><li>オッズはCPUの客とほかのユーザーの賭けで刻々と変わり、締切のオッズで払い戻されます（控除率20%）。大型ビジョンにオッズと順位が出ます</li><li>2Dの競馬ページと同じレースです。払い戻しはどこにいても受け取れます</li></ul>
     <h3>オンライン</h3>
     <ul><li>右上の「オンライン」から合言葉を入れると、同じ合言葉の人と同じフロアに入れます（空欄なら誰でも入れるみんなのフロア）</li><li>ほかの人のアバターが名前と着せ替えつきで見えます。チップは各自のままです</li></ul>
     <h3>スロットのライン</h3>
@@ -142,11 +144,14 @@ body.warding #cross,body.warding #prompt,body.warding #hint{display:none!importa
 <script src="assets/c3d/sicbo.js"></script>
 <script src="assets/c3d/cards.js"></script>
 <script src="assets/c3d/slot.js"></script>
+<script src="assets/hubroom.js"></script>
+<script src="assets/keiba.js"></script>
 <script src="assets/c3d/online.js"></script>
 <script src="assets/c3d/bar.js"></script>
 <script src="assets/c3d/cashier.js"></script>
 <script src="assets/c3d/shop.js"></script>
 <script src="assets/c3d/bgm.js"></script>
+<script src="assets/c3d/keiba3d.js"></script>
 <script>{Casino.initPage()}</script>
 </body>
 </html>
