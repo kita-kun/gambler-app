@@ -101,7 +101,9 @@ const Avatar=(()=>{
     const back=2.7,fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
     const up=2.05-player.pitch*1.8;
     const want=new THREE.Vector3(player.pos.x-fx*back,Math.max(.6,Math.min(4.5,up)),player.pos.z-fz*back);
-    want.x=Math.max(-ROOM.x+.3,Math.min(ROOM.x-.3,want.x));want.z=Math.max(-ROOM.z+.3,Math.min(ROOM.z-.3,want.z));
+    {const B=C3D.bounds;// 競馬場・地下・遊技場などでは、そのエリアの範囲で
+      if(B){want.x=Math.max(B.x0-.4,Math.min(B.x1+.4,want.x));want.z=Math.max(B.z0-.4,Math.min(B.z1+.4,want.z))}
+      else{want.x=Math.max(-ROOM.x+.3,Math.min(ROOM.x-.3,want.x));want.z=Math.max(-ROOM.z+.3,Math.min(ROOM.z-.3,want.z))}}
     if(snap){camPos.copy(want);snap=false}else camPos.lerp(want,Math.min(1,dt*10));
     camera.position.copy(camPos);
     lookAt.set(player.pos.x+fx*1.2,1.45+player.pitch*1.2,player.pos.z+fz*1.2);camera.lookAt(lookAt);

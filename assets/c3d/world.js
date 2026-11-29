@@ -237,6 +237,6 @@ const C3D=(()=>{
   $('hint').innerHTML=isTouch?'<b>左下をドラッグで歩く ・ 右側をドラッグで見回す</b><span>台に近づくと「座る」が出ます</span>':'<b>画面をクリックすると見回せます（WASDで移動・Shiftで走る）</b><span>台に近づいて Eキー で座る ・ Escキー で立つ</span>';
 
   return{THREE,scene,camera,renderer,canvasTex,mat,addStation,addObstacle,stations,ROOM,dealer,sign,tween,wait,say,isTouch,reduce,stand,player,
-    get tipsy(){return tipsy},set bounds(b){bounds=b},set camHook(f){camHook=f},set tipsy(v){tipsy=Math.max(0,Math.min(1,v))},
+    get tipsy(){return tipsy},set bounds(b){bounds=b},get bounds(){return bounds},set camHook(f){camHook=f},set tipsy(v){tipsy=Math.max(0,Math.min(1,v))},
     get mode(){return mode},get current(){return current}};
 })();
