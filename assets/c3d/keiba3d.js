@@ -12,8 +12,10 @@
 
   /* ---- 空・光 ---- */
   const sun=new THREE.DirectionalLight(0xfff1d6,1.25);sun.position.set(40,70,TZ+60);sun.target.position.set(0,0,TZ);G.add(sun,sun.target);
-  G.add(new THREE.HemisphereLight(0xd6ecff,0x5a7a3a,.85));
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(150,24,12),new THREE.MeshBasicMaterial({side:THREE.BackSide,fog:false,map:canvasTex(16,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#4f93d8');gr.addColorStop(.48,'#a9d3f2');gr.addColorStop(.52,'#dfeef7');gr.addColorStop(1,'#dfeef7');g.fillStyle=gr;g.fillRect(0,0,w,h)})}));
+  const hemi=new THREE.HemisphereLight(0xd6ecff,0x5a7a3a,.85);G.add(hemi);
+  const skyTex=(a,b,c)=>canvasTex(16,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,a);gr.addColorStop(.48,b);gr.addColorStop(.52,c);gr.addColorStop(1,c);g.fillStyle=gr;g.fillRect(0,0,w,h)});
+  const SKY={'晴':skyTex('#4f93d8','#a9d3f2','#dfeef7'),'曇':skyTex('#8a96a3','#b9c2cb','#cfd6dc'),'小雨':skyTex('#6f7b88','#9aa5b0','#b4bcc4'),'雨':skyTex('#4f5966','#78838f','#929ca6')};
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(150,24,12),new THREE.MeshBasicMaterial({side:THREE.BackSide,fog:false,map:SKY['晴']}));
   sky.position.set(0,0,TZ);G.add(sky);
   // 雲
   const cloudTex=canvasTex(256,128,(g,w,h)=>{for(let i=0;i<14;i++){const x=40+Math.random()*176,y=50+Math.random()*30,r=18+Math.random()*26;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}});
@@ -35,7 +37,30 @@
   }
   const dirtTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#b98f5f';g.fillRect(0,0,w,h);for(let k=0;k<4000;k++){const c=150+Math.random()*60;g.fillStyle=`rgba(${c},${c*.75},${c*.5},.5)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}},[.2,.2]);
   dirtTex.repeat.set(.12,.12);
-  flat(Ri+W,Ri,0xffffff,dirtTex,.01);
+  const turfTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#5aa648';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=32){g.fillStyle=(y/32)%2?'rgba(255,255,255,.06)':'rgba(0,0,0,.05)';g.fillRect(0,y,w,32)}for(let k=0;k<3000;k++){g.fillStyle=`rgba(${30+Math.random()*40},${100+Math.random()*60},30,.4)`;g.fillRect(Math.random()*w,Math.random()*h,1,2)}});turfTex.repeat.set(.12,.12);
+  const course=flat(Ri+W,Ri,0xffffff,dirtTex,.01);
+  // 芝が荒れた内側（茶色く見える）
+  const worn=flat(Ri+W*.4,Ri,0x9a7a48,null,.014);worn.material.transparent=true;worn.material.opacity=.55;worn.visible=false;
+  // 雨
+  const rainN=1400,rainPos=new Float32Array(rainN*6);
+  for(let k=0;k<rainN;k++){const x=(Math.random()-.5)*60,y=Math.random()*20,z=(Math.random()-.5)*60;rainPos.set([x,y,z,x-.05,y-.7,z],k*6)}
+  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+  const rain=new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0xdfe8f2,transparent:true,opacity:.5}));rain.visible=false;rain.frustumCulled=false;G.add(rain);
+  let condN=-1;
+  function applyConditions(R){
+    if(condN===R.n)return;condN=R.n;
+    const turf=R.surface==='芝',wet=R.gi/3;
+    course.material.map=turf?turfTex:dirtTex;course.material.color.setRGB(1-wet*(turf?.3:.45),1-wet*(turf?.3:.45),1-wet*(turf?.25:.4));course.material.needsUpdate=true;
+    worn.visible=turf&&R.turf.lane<0;if(worn.visible)worn.material.opacity=R.turf.lane<-.7?.7:.45;
+    sky.material.map=SKY[R.weather];sky.material.needsUpdate=true;
+    const dim={'晴':1,'曇':.6,'小雨':.45,'雨':.35}[R.weather];sun.intensity=1.25*dim;hemi.intensity=.85*(.7+.3*dim);
+    trackFog.color.set({'晴':0xcfe6f5,'曇':0xc3cad1,'小雨':0xa9b2bb,'雨':0x8f99a3}[R.weather]);trackFog.near=R.weather==='雨'?40:R.weather==='小雨'?60:90;
+    trackBg.copy(trackFog.color);
+    rain.visible=R.weather.includes('雨');rain.material.opacity=R.weather==='雨'?.55:.3;
+    // ゲートをスタート地点へ（直線のどちらか）
+    const p=Keiba.point(Keiba.startP(R),.5),back=p.z<0;
+    gate.position.set(p.x,0,TZ+p.z);gate.rotation.y=back?Math.PI:0;
+  }
   flat(Ri-.02,0,0x5aa24a,null,.008);
   // 内側の池と木
   const pond=new THREE.Mesh(new THREE.CircleGeometry(5,32),new THREE.MeshStandardMaterial({color:0x3f7fb8,roughness:.15,metalness:.2}));pond.rotation.x=-Math.PI/2;pond.scale.set(2.2,1,1);pond.position.set(-14,.03,TZ-6);G.add(pond);
@@ -56,9 +81,9 @@
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(.05,W),new THREE.MeshBasicMaterial({color:0xffffff}));fl.rotation.x=-Math.PI/2;fl.position.set(0,.02,TZ+Ri+W/2);G.add(fl);
   // ゲート（受付中だけ）
   const gate=new THREE.Group();G.add(gate);
-  {const gm=mat({color:0x2f7a4a,roughness:.6});const top=new THREE.Mesh(new THREE.BoxGeometry(1.6,.3,W),gm);top.position.set(.4,2.6,TZ+Ri+W/2);gate.add(top);
-   for(let k=0;k<=8;k++){const z=TZ+Ri+.48+k*.6;const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.5,.06),gm);p.position.set(.4,1.25,z-.3);gate.add(p)}
-   const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.28),new THREE.MeshBasicMaterial({map:canvasTex(256,48,(g,w,h)=>{g.fillStyle='#1f5a36';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='900 30px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('START',w/2,h/2+2)})}));sg.position.set(.4,2.6,TZ+Ri+W+.01);gate.add(sg)}
+  {const gm=mat({color:0x2f7a4a,roughness:.6});const top=new THREE.Mesh(new THREE.BoxGeometry(1.6,.3,W),gm);top.position.set(.4,2.6,0);gate.add(top);
+   for(let k=0;k<=8;k++){const z=-W/2+.48+k*.6;const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.5,.06),gm);p.position.set(.4,1.25,z-.3);gate.add(p)}
+   const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.28),new THREE.MeshBasicMaterial({map:canvasTex(256,48,(g,w,h)=>{g.fillStyle='#1f5a36';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='900 30px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('START',w/2,h/2+2)})}));sg.material.side=THREE.DoubleSide;sg.position.set(.4,2.6,W/2+.01);gate.add(sg)}
 
   /* ---- 馬 ---- */
   const COATS=[0x6b3a1e,0x8a4a22,0x3a2416,0x1c1410,0x9a6a3a,0x7a3218,0x5a4030,0xb08050];
@@ -113,7 +138,7 @@
     const R=Keiba.race(P.n),pl=Keiba.pools(R,P),my=Keiba.my;
     vx.fillStyle='#0b1220';vx.fillRect(0,0,VW,VH);
     vx.fillStyle='#16233a';vx.fillRect(0,0,VW,64);
-    vx.fillStyle='#ffd75a';vx.font='900 38px "Zen Kaku Gothic New",sans-serif';vx.textAlign='left';vx.textBaseline='middle';vx.fillText(`第${R.no}R ${R.title}`,24,34);
+    vx.fillStyle='#ffd75a';vx.font='900 38px "Zen Kaku Gothic New",sans-serif';vx.textAlign='left';vx.textBaseline='middle';vx.fillText(`第${R.no}R ${R.title}`,24,34);vx.font='700 22px "Zen Kaku Gothic New",sans-serif';vx.fillStyle='#cfe0ff';vx.fillText(`${R.surface}${R.dist}m ${R.icon}${R.weather} 馬場${R.going}${R.turf?' 芝'+R.turf.name:''}`,330,34);
     vx.textAlign='right';vx.font='900 32px "Zen Kaku Gothic New",sans-serif';
     const L=Math.ceil(P.left);vx.fillStyle=P.ph==='bet'?'#7dff9a':P.ph==='race'?'#ffd75a':'#ff9a7a';
     vx.fillText(P.ph==='bet'?`発走まで ${Math.floor(L/60)}:${String(L%60).padStart(2,'0')}`:P.ph==='race'?'レース中':'確定',VW-24,34);
@@ -123,7 +148,7 @@
       R.horses.forEach((h,i)=>{const col=i<4?0:1,row=i%4,x=24+col*500,y=120+row*92;
         vx.fillStyle=h.silk[0];vx.fillRect(x,y,64,72);vx.fillStyle=h.silk[1];vx.font='900 46px sans-serif';vx.textAlign='center';vx.fillText(h.no,x+32,y+38);
         vx.textAlign='left';vx.fillStyle='#fff';vx.font='700 30px "Zen Kaku Gothic New",sans-serif';vx.fillText(h.name,x+80,y+22);
-        vx.fillStyle='#9fb3d6';vx.font='500 20px "Zen Kaku Gothic New",sans-serif';const rk=1+odds.filter(o=>o<odds[i]).length;vx.fillText(`${h.style} ・ ${rk}番人気${pl.users[i]?' ・ 👤':''}`,x+80,y+56);
+        vx.fillStyle='#9fb3d6';vx.font='500 20px "Zen Kaku Gothic New",sans-serif';const rk=1+odds.filter(o=>o<odds[i]).length;vx.fillText(`${h.style} ・ ${rk}番人気 ・ 距${h.marks.dist} ${R.surface==='芝'?'芝':'ダ'}${h.marks.surf}${h.marks.mud?' 重'+h.marks.mud:''}${pl.users[i]?' ・ 👤':''}`,x+80,y+56);
         vx.textAlign='right';vx.fillStyle=rk===1?'#ffd75a':'#fff';vx.font='900 48px Georgia,serif';vx.fillText(odds[i]>=999?'—':odds[i].toFixed(1),x+470,y+40)});
     }else{
       const order=P.ph==='result'?R.sim.order:[...R.horses.keys()].sort((a,b)=>Keiba.pos(R,b,P.rt)-Keiba.pos(R,a,P.rt));
@@ -219,13 +244,15 @@
       const paintF=()=>{const b=document.getElementById('kbFollow');if(b)b.textContent=follow?'🎥 レースを目で追う：オン':'🎥 レースを目で追う：オフ'};paintF();
       document.getElementById('kbFollow').onclick=()=>{follow=!follow;paintF()};
       Keiba.mountUI(document.getElementById('kbUI'),{compact:true,onMsg:(t,s,c)=>say(t,s,c)});
-      const P=Keiba.phase();say(P.ph==='bet'?'馬を選んで単勝に賭けましょう':P.ph==='race'?'レース中です':'結果が出ました',P.ph==='bet'?'オッズはCPUとほかの人の賭けで動きます':'次のレースの受付をお待ちください');
+      const P=Keiba.phase();say(P.ph==='bet'?'賭け方を選んで、馬に賭けましょう':P.ph==='race'?'レース中です':'結果が出ました',P.ph==='bet'?Keiba.condText(Keiba.race(P.n)):'次のレースの受付をお待ちください');
     },
     leave(){},
     update(dt){
       if(area!=='track')return;
       const P=Keiba.phase(),R=Keiba.race(P.n);
       if(R.n!==raceN)buildHorses(R);
+      applyConditions(R);
+      if(rain.visible){rain.position.set(camera.position.x,camera.position.y-8,camera.position.z);const a=rain.geometry.attributes.position.array;for(let k=0;k<rainN;k++){const o=k*6;let y=a[o+1]-dt*24;if(y<0)y+=20;a[o+1]=y;a[o+4]=y-.7}rain.geometry.attributes.position.needsUpdate=true}
       const rt=P.ph==='bet'?0:P.rt;
       let lead=null,ld=-1;
       horses.forEach((h,i)=>{

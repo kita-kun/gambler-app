@@ -51,7 +51,14 @@
     <h3>オッズ（パリミュチュエル方式）</h3>
     <ul><li>オッズは、賭け方ごとの全員の賭け金の合計から控除（単勝・複勝20%、馬連・ワイド・馬単22.5%、3連複・3連単25%）を引いた額を、その馬（組み合わせ）に賭けられた額で割ったものです。たくさん賭けられたものほどオッズが下がります</li><li>CPUの客（タナカさん、予想屋のテツ など）と、ほかのユーザーの賭けでオッズが刻々と変わります。締切の時点のオッズで払い戻されます</li><li>人気は見た目の実力で決まりますが、当日の調子は誰にも見えません。穴馬が勝つこともあります</li></ul>
     <h3>脚質</h3>
-    <p>逃げ：最初から前へ ・ 先行：前のほう ・ 差し：後半に伸びる ・ 追込：最後に一気に。</p>
+    <p>逃げ：最初から前へ ・ 先行：前のほう ・ 差し：後半に伸びる ・ 追込：最後に一気に。距離が長いほど逃げ馬はばてやすくなります。</p>
+    <h3>レース条件</h3>
+    <ul><li><b>距離</b>：短距離（1000・1400m）、マイル（1600・1800m）、中距離（2400・2500m）、長距離（3000・3200m）。スタート地点は距離で変わります</li>
+    <li><b>芝・ダート</b>：馬ごとに得意・不得意があります</li>
+    <li><b>天候</b>：晴・曇・小雨・雨。雨が降ると馬場が重くなります</li>
+    <li><b>馬場状態</b>：良 → 稍重 → 重 → 不良。重いほどタイムがかかり、道悪が得意な馬が有利です</li>
+    <li><b>芝の状態</b>（芝のレースのみ）：絶好（内・前が有利）、良好、やや荒れ（外・差しが有利）、荒れ（外・追込が有利）</li></ul>
+    <p>表の「距◎ 芝○ 重△」は、その馬の距離・芝（ダ＝ダート）・道悪（重）の適性です（◎得意 ○ふつう △苦手）。人気はこれを見て決まりますが、当日の調子は見えません。</p>
     <h3>みんなで</h3>
     <p>開くと自動で「みんなの競馬場」につながり、ほかのユーザーの賭けが見えます。「合言葉」から仲間だけの競馬場にもできます。3Dカジノの競馬場とも同じレースです。</p><p>レースの進み具合は、サイトのサーバーの時刻に合わせているので、端末の時計がずれていても全員同じタイミングで見られます（「🕒 時計合わせ済み」と出ます）。</p>
   </div>
@@ -77,7 +84,11 @@ function draw(P){
   const R=Keiba.race(P.n);
   g.fillStyle='#3b7d3a';g.fillRect(0,0,W,H);
   for(let i=0;i<W;i+=40){g.fillStyle=i%80?'rgba(255,255,255,.03)':'rgba(0,0,0,.03)';g.fillRect(i,0,40,H)}
-  stadium(Ri+TW);g.fillStyle='#c9a26b';g.fill();
+  const turf=R.surface==='芝',wet=R.gi/3;
+  const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+  stadium(Ri+TW);g.fillStyle=`rgb(${(turf?mix([88,170,72],[52,110,50],wet*.7):mix([201,162,107],[120,88,58],wet*.8)).join(',')})`;g.fill();
+  // 芝の荒れ（内側が茶色っぽくなる）
+  if(turf&&R.turf.lane<0){g.save();stadium(Ri+TW*.35*(-R.turf.lane)+.01);g.clip();stadium(Ri+TW);g.fillStyle='rgba(150,120,70,.35)';g.fill();g.restore()}
   stadium(Ri);g.fillStyle='#4f9a4a';g.fill();
   g.strokeStyle='#fff';g.lineWidth=2;stadium(Ri+TW);g.stroke();stadium(Ri);g.stroke();
   // ゴール板
@@ -85,7 +96,14 @@ function draw(P){
   g.fillStyle='rgba(255,255,255,.85)';g.font='700 12px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.fillText('ゴール',gx,gy+20);
   g.fillStyle='rgba(255,255,255,.7)';g.font='900 15px "Zen Kaku Gothic New",sans-serif';
   g.fillText(`第${R.no}R ${R.title}`,CX,CY-8);g.font='700 13px "Zen Kaku Gothic New",sans-serif';
-  g.fillText(P.ph==='bet'?`発走まで ${Math.ceil(P.left)}秒`:P.ph==='race'?'レース中':'結果確定',CX,CY+14);
+  g.fillText(`${R.surface} ${R.dist}m ・ ${R.icon}${R.weather} ・ 馬場${R.going}`,CX,CY+14);
+  g.fillText(P.ph==='bet'?`発走まで ${Math.ceil(P.left)}秒`:P.ph==='race'?'レース中':'結果確定',CX,CY+34);
+  // 雨
+  if(R.weather.includes('雨')){g.strokeStyle='rgba(220,235,255,.35)';g.lineWidth=1;const n=R.weather==='雨'?160:70,t=performance.now()/1000;for(let k=0;k<n;k++){const x=(k*97.3+t*60)%W,y=(k*53.7+t*420)%H;g.beginPath();g.moveTo(x,y);g.lineTo(x-3,y+12);g.stroke()}}
+  if(R.weather!=='晴'){g.fillStyle=R.weather==='曇'?'rgba(80,90,100,.12)':'rgba(40,50,70,.22)';g.fillRect(0,0,W,H)}
+  // スタート地点
+  {const s0=Keiba.point(Keiba.startP(R),0),s1=Keiba.point(Keiba.startP(R),1);g.strokeStyle='#2f7a4a';g.lineWidth=6;g.beginPath();g.moveTo(...px(s0.x,s0.z));g.lineTo(...px(s1.x,s1.z));g.stroke();
+   const [sx,sy]=px((s0.x+s1.x)/2,(s0.z+s1.z)/2);g.fillStyle='rgba(255,255,255,.85)';g.font='700 12px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.fillText('スタート',sx,sy+(s0.z>0?32:-24))}
   const rt=P.ph==='bet'?0:P.rt;
   const hs=R.horses.map((h,i)=>({h,i,...Keiba.horseAt(R,i,rt)})).sort((a,b)=>a.d-b.d);
   for(const o of hs){const [x,y]=px(o.x,o.z);

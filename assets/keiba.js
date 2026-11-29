@@ -18,11 +18,41 @@ const Keiba=(()=>{
   function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 
   /* ---- 馬とレース ---- */
-  const NAMES=['サクラブレイブ','ミラクルダッシュ','ゴールドシップス','トウカイスター','キタノカゼ','ハルウララン','ナイトクルーズ','シンボリアーク','メジロフラッシュ','ダイワバクシン','アカツキオー','ヤマノコマチ','スカイハヤテ','ベニバナ','コスモノヴァ','マチカネボーイ','ライデンキング','カゼノマタサブロウ','ツキノウサギ','ヒカリノミチ','オグリブルー','テイエムライト','シルバーアロー','ブラックパール','フジノシャトル','エアグルーヴィ','ニシノトップ','ワンダーホープ','ユメノツヅキ','サンダーボルト','モモイロハート','タマモクロッサ','ホッカイドウ','カワカミレディ','セイウンテンシ','グラスホッパー','ノーザンビート','マイネルハナコ','リュウセイグン','ハヤブサマル','ドリームジャーニ','アイネスフウジン','チョコレートケイ','ミスターシービ','ウインドボーイ','エルコンドル','マヤノトップ','ヨシノサクラ'];
+  // 馬名はすべてこのアプリのオリジナル（実在の馬名やそのもじり、実在の冠名は使っていません）
+  const NAMES=['チップノヤマ','ネオンパレード','ジャックポッター','ダイスノオウサマ','スロットマジシャン','カードシャッフル','コインシャワー','ミッドナイトディーラー','ハイローラーキッド','ギンガノチップ','ポケットエース','ルーレットボーイ','バカラノキシ','シックボーダンス','セブンノヒカリ','トランプタワー','ベットマックス','オールインハート','ブラックジャッキー','フルハウスガール','ダブルダウン','スプリットアロー','チンチロリンゴ','ハナフダムーン','カジノノアサ','ネオンカメレオン','ゴールドチップス','シャンパンタワー','ハイボールジェット','カクテルグラス','バーテンダーズ','コインランドリー','ガチャガチャボーイ','タコヤキダッシュ','メロンパンナイト','オムライスヒーロー','プリンノトウ','ワタアメクラウド','カキゴオリブルー','ラムネスパーク','タイヤキランナー','ダンゴローラー','モチモチロケット','ヨモギモチマル','オハギノキミ','センベイボンバー','ナポリタンエース','カレーライスター'];
   const TITLES=['ルビーステークス','さくら賞','ゴールドカップ','月見特別','ダイヤモンドS','ネオン記念','スターライト賞','カジノ大賞典','ジャックポットS','ラッキーセブン賞','ロイヤルフラッシュ杯','バカラ記念'];
   // JRA の枠色（1〜8）
   const SILKS=[['#f4f4f0','#1b1b1f'],['#1b1b1f','#f4f4f0'],['#d8262f','#fff'],['#2f62c8','#fff'],['#f2cf2b','#1b1b1f'],['#2f9a4a','#fff'],['#f08a24','#1b1b1f'],['#ec7fb0','#1b1b1f']];
   const STYLES=['逃げ','先行','差し','追込'];
+  /* ---- レース条件：距離・芝/ダート・天候・馬場状態・芝の状態 ---- */
+  // 距離はスタートが直線になるものだけ（1周＝1600m として描く）
+  const DISTS=[[1000,'短距離'],[1400,'短距離'],[1600,'マイル'],[1800,'マイル'],[2400,'中距離'],[2500,'中距離'],[3000,'長距離'],[3200,'長距離']];
+  const WEATHERS=[['晴','☀️',.5],['曇','☁️',.25],['小雨','🌦️',.15],['雨','🌧️',.1]];
+  const GOINGS=['良','稍重','重','不良'];
+  // 芝の状態：内・外のどちらが伸びるか、前・後ろのどちらが有利か
+  const TURFS=[{name:'絶好',note:'内・前が有利',lane:.6,late:-.4},{name:'良好',note:'有利不利なし',lane:0,late:0},{name:'やや荒れ',note:'外・差しが有利',lane:-.5,late:.4},{name:'荒れ',note:'外・追込が有利',lane:-1,late:.8}];
+  const pick=(r,arr,w)=>{let x=r()*w.reduce((a,b)=>a+b,0);for(let i=0;i<arr.length;i++)if((x-=w[i])<0)return arr[i];return arr[arr.length-1]};
+  function conditions(n){
+    const r=rng(n*5003+11);
+    const [dist,cat]=DISTS[Math.floor(r()*DISTS.length)];
+    const surface=r()<.62?'芝':'ダート';
+    const wi=WEATHERS.indexOf(pick(r,WEATHERS,WEATHERS.map(w=>w[2]))),[weather,icon]=WEATHERS[wi];
+    const gi=Math.min(3,[0,0,1,2][wi]+(r()<(wi===0?.12:.35)?1:0));
+    const turf=surface==='芝'?TURFS[Math.floor(r()*TURFS.length)]:null;
+    return{dist,cat,laps:dist/1600,surface,weather,icon,going:GOINGS[gi],gi,turf};
+  }
+  // 見えている適性（距離・芝ダート・道悪）からの補正。人気（CPU の賭け）もこれを見て決まる
+  function aptitude(h,C){
+    const dd=Math.abs(C.dist-h.best)/900,dist=1-.1*Math.min(1,dd*dd);
+    const surf=1+.045*h.surf*(C.surface==='芝'?1:-1);
+    const mud=1+(h.mud-.5)*.035*C.gi;
+    return dist*surf*mud;
+  }
+  const mark=v=>v>=.66?'◎':v>=.33?'○':'△';
+  function apMarks(h,C){
+    const dd=Math.abs(C.dist-h.best);
+    return{dist:dd<350?'◎':dd<800?'○':'△',surf:mark(.5+.5*h.surf*(C.surface==='芝'?1:-1)),mud:C.gi>0?mark(h.mud):''};
+  }
   const cache=new Map();
   function race(n){
     if(cache.has(n))return cache.get(n);
@@ -30,9 +60,12 @@ const Keiba=(()=>{
     const pool=[...NAMES];const horses=[];
     for(let i=0;i<N;i++){
       const nm=pool.splice(Math.floor(r()*pool.length),1)[0];
-      horses.push({no:i+1,name:nm,rating:Math.round(55+r()*45),style:STYLES[Math.floor(r()*4)],cond:r(),silk:SILKS[i]});
+      horses.push({no:i+1,name:nm,rating:Math.round(55+r()*45),style:STYLES[Math.floor(r()*4)],cond:r(),silk:SILKS[i],
+        best:Math.round((1000+r()*2400)/100)*100,surf:Math.round((r()*2-1)*100)/100,mud:r()});
     }
-    const R={n,no:(n%12)+1,title:TITLES[Math.floor(r()*TITLES.length)],dist:[1200,1400,1600,1800,2000][Math.floor(r()*5)],horses};
+    const C=conditions(n);
+    const R={n,no:(n%12)+1,title:TITLES[Math.floor(r()*TITLES.length)],...C,cond:C,horses};
+    horses.forEach(h=>{h.ap=aptitude(h,C);h.marks=apMarks(h,C)});
     R.sim=simulate(R,rng(n*104729+7));
     R.cpu=cpuBets(R,rng(n*31337+5));
     cache.set(n,R);if(cache.size>12)cache.delete(cache.keys().next().value);
@@ -40,13 +73,19 @@ const Keiba=(()=>{
   }
   // 展開を 0.1 秒ごとに計算。d は 0〜1（1周＝ゴール）
   function simulate(R,r){
-    const DT=.1,T=RACE-1,steps=Math.round(T/DT);
-    const H=R.horses.map(h=>({a:h.rating/100*(.9+h.cond*.22),d:0,w:0,ft:null,samp:[0]}));
-    const style=(s,p)=>s==='逃げ'?(p<.55?.06:-.035):s==='先行'?(p<.6?.03:-.005):s==='差し'?(p<.6?-.02:.045):(p<.65?-.045:.075);
+    const DT=.1,T=RACE-1,steps=Math.round(T/DT),C=R.cond;
+    // 基準タイム：距離が長いほど、馬場が重いほど、ダートほどかかる
+    const base=27.5+C.dist/3600*12.5+C.gi*.45+(C.surface==='ダート'?.5:0);
+    const tb=C.turf||{lane:0,late:0};
+    const H=R.horses.map(h=>({a:h.rating/100*(.87+h.cond*.3)*h.ap,d:0,w:0,ft:null,samp:[0]}));
+    // 脚質（長い距離ほど前の馬はばてやすい）と芝の状態（荒れると差しが届く）
+    const long=(C.dist-1600)/1600;
+    const style=(s,p)=>s==='逃げ'?(p<.55?.06:-.035-.02*long-.02*tb.late):s==='先行'?(p<.6?.03:-.005-.01*tb.late):s==='差し'?(p<.6?-.02:.045+.015*tb.late):(p<.65?-.045:.075+.025*tb.late+.01*long);
     for(let k=1;k<=steps;k++){
       H.forEach((h,i)=>{
         h.w=Math.max(-.05,Math.min(.05,h.w+(r()-.5)*.02));
-        const v=(1/40)*(.86+.24*h.a)*(1+style(R.horses[i].style,h.d))*(1+h.w);
+        const lane=laneOf(i,h.d),bias=1+tb.lane*(.35-lane)*.04;
+        const v=(1/base)*(.86+.24*h.a)*(1+style(R.horses[i].style,h.d))*(1+h.w)*bias;
         const before=h.d;h.d+=v*DT;
         if(h.ft==null&&h.d>=1)h.ft=(k-1)*DT+DT*(1-before)/(h.d-before);
         h.samp.push(h.d);
@@ -76,12 +115,16 @@ const Keiba=(()=>{
     return{x,z};
   }
   const laneOf=(i,d)=>i/7*(1-.6*Math.min(1,Math.max(0,d)*3))+.04;
-  function horseAt(R,i,rt){const d=pos(R,i,rt),pt=point(Math.min(d,1.12),laneOf(i,d)),pt2=point(Math.min(d,1.12)+.002,laneOf(i,d+.002));return{d,x:pt.x,z:pt.z,dir:Math.atan2(pt2.x-pt.x,pt2.z-pt.z)}}
+  // スタート位置：ゴール（p=0）から距離ぶん戻ったところ
+  const startP=R=>((1-R.laps%1)%1);
+  function horseAt(R,i,rt){const d=pos(R,i,rt),dc=Math.min(d,1.08),p=startP(R)+dc*R.laps,p2=p+.002;
+    const pt=point(p,laneOf(i,d)),pt2=point(p2,laneOf(i,d+.002/R.laps));return{d,x:pt.x,z:pt.z,dir:Math.atan2(pt2.x-pt.x,pt2.z-pt.z)}}
+  const condText=R=>`${R.surface} ${R.dist}m（${R.cat}）・ ${R.icon} ${R.weather} ・ 馬場 ${R.going}${R.turf?` ・ 芝 ${R.turf.name}（${R.turf.note}）`:''}`;
 
   // CPU の賭け：見た目の強さ（レーティング）で人気が決まる。体調（cond）は見えないので穴馬が来ることも
   const CPU_NAMES=['タナカ','サトウ','スズキ','ヤマダ','ナカムラ','コバヤシ','カトウ','ヨシダ','イトウ','マツモト','老紳士','予想屋のテツ','OLのユキ','学生のリク','社長','大穴ハンター'];
   function cpuBets(R,r){
-    const w=R.horses.map(h=>Math.exp(h.rating*.075));const W=w.reduce((a,b)=>a+b,0);
+    const w=R.horses.map(h=>Math.exp(h.rating*h.ap*.075));const W=w.reduce((a,b)=>a+b,0);
     const ev=[];
     for(let k=0;k<64;k++){
       let i;
@@ -120,7 +163,7 @@ const Keiba=(()=>{
   // 見た目の強さから、みんなが思う確率（各組み合わせ）。CPU の賭けはこれにばらつきを足して分ける
   function publicProb(R){
     if(R.pub)return R.pub;
-    const w=R.horses.map(h=>Math.exp(h.rating*.075)),W=w.reduce((a,b)=>a+b,0),p=w.map(v=>v/W*.9+.1/N);
+    const w=R.horses.map(h=>Math.exp(h.rating*h.ap*.075)),W=w.reduce((a,b)=>a+b,0),p=w.map(v=>v/W*.9+.1/N);
     const out={};TYPES.forEach(t=>out[t.id]={});
     const add=(t,k,v)=>out[t][k]=(out[t][k]||0)+v;
     const s=x=>[...x].sort((a,b)=>a-b).join('-');
@@ -330,7 +373,7 @@ const Keiba=(()=>{
     function render(P){
       if(!el.isConnected)return false;
       const R=race(P.n),d=pools(R,P),T=TY[type];
-      q('title').textContent=`第${R.no}R ${R.title}`;q('sub').textContent=`${R.dist}m ・ 8頭`;
+      q('title').textContent=`第${R.no}R ${R.title}`;q('sub').textContent=condText(R);
       const ck=q('clock');ck.className='kb-clock '+P.ph;
       ck.textContent=P.ph==='bet'?`受付中 締切まで ${mmss(P.left)}`:P.ph==='race'?`レース中（オッズ確定）`:`結果 ・ 次のレースまで ${mmss(P.left)}`;
       const nUsers=Object.keys(others).length;
@@ -354,7 +397,7 @@ const Keiba=(()=>{
             else{const si=sel.indexOf(no);act=`<button type="button" class="${si>=0?'sel':''}" data-sel="${no}">${si>=0?(T.ord?['1着','2着','3着'][si]:'✓ 選択'):'選ぶ'}</button>`}
           }
           return `<tr class="${place===1?'win':''}"><td><span class="kb-no" style="background:${h.silk[0]};color:${h.silk[1]}">${h.no}</span></td>
-            <td class="kb-name">${esc(h.name)}<small>${h.style}${place&&place<=3?` ・ <b style="color:${place===1?'#ffd75a':'inherit'}">${place}着</b>`:''}</small></td>
+            <td class="kb-name">${esc(h.name)}<small>${h.style} ・ 距${h.marks.dist} ${R.surface==='芝'?'芝':'ダ'}${h.marks.surf}${h.marks.mud?` 重${h.marks.mud}`:''}${place&&place<=3?` ・ <b style="color:${place===1?'#ffd75a':'inherit'}">${place}着</b>`:''}</small></td>
             <td class="kb-rank">${rk}</td><td class="kb-odds${rk===1&&type!=='fuku'?' fav':''}" style="${type==='fuku'?'font-size:14px;white-space:nowrap':''}">${odds[i]}</td>
             <td class="kb-who">${ow.slice(0,2).map(w=>`👤${esc(w.name)}`).join(' ')}${ow.length>2?` 他${ow.length-2}`:''}</td>
             <td class="kb-mine">${mm?fmt(mm):''}</td><td>${act}</td></tr>`}).join('');
@@ -393,7 +436,7 @@ const Keiba=(()=>{
   // 合言葉（空欄＝みんなの競馬場）で自動でつなぐ
   setTimeout(()=>{if(status==='off'&&!ls.get('keiba-offline'))connect(pass)},300);
 
-  return{phase,race,pos,point,horseAt,TRACK,TYPES,pools:(R,P)=>pools(R,P||phase()),oddsRange:(d,t,c)=>oddsRange(d,t,c),payOdds,winners,mountUI,connect,place,cancel,
+  return{phase,race,pos,point,horseAt,startP,condText,TRACK,TYPES,pools:(R,P)=>pools(R,P||phase()),oddsRange:(d,t,c)=>oddsRange(d,t,c),payOdds,winners,mountUI,connect,place,cancel,
     get skew(){return skew},get synced(){return synced},syncClock,
     onTick:f=>listeners.push(f),onSettle:f=>settleL.push(f),
     get my(){return my},get others(){return others},get status(){return status},get pass(){return pass},
