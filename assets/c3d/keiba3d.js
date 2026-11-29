@@ -132,7 +132,7 @@
         vx.fillStyle=k===0?'#ffd75a':'#fff';vx.font='900 44px Georgia,serif';vx.textAlign='left';vx.fillText(k+1,x,y+38);
         vx.fillStyle=h.silk[0];vx.fillRect(x+52,y+2,64,72);vx.fillStyle=h.silk[1];vx.font='900 46px sans-serif';vx.textAlign='center';vx.fillText(h.no,x+84,y+40);
         vx.textAlign='left';vx.fillStyle='#fff';vx.font='700 30px "Zen Kaku Gothic New",sans-serif';vx.fillText(h.name,x+130,y+26);
-        if(P.ph==='result'&&k===0){vx.fillStyle='#ffd75a';vx.font='900 26px "Zen Kaku Gothic New",sans-serif';vx.fillText(`単勝 ${odds[i].toFixed(1)}倍`,x+130,y+60)}
+        if(P.ph==='result'&&k===0){vx.fillStyle='#ffd75a';vx.font='900 26px "Zen Kaku Gothic New",sans-serif';const o3=R.sim.order.slice(0,3).map(j=>j+1).join('-');vx.fillText(`単勝 ${odds[i].toFixed(1)}倍 ・ 3連単 ${fmt(Math.floor(Keiba.payOdds(pl,'tri',o3,R.sim.order)*100))}円`,x+130,y+60)}
         else{vx.fillStyle='#9fb3d6';vx.font='500 20px "Zen Kaku Gothic New",sans-serif';vx.fillText(`${odds[i].toFixed(1)}倍`,x+130,y+60)}});
     }
     vtex.needsUpdate=true;
@@ -265,12 +265,12 @@
   })();
 
   // 払い戻し（どこにいても）
-  Keiba.onSettle(({R,win,stake,pay,odds,net})=>{
-    const h=R.horses[win-1];
-    Rec.add('keiba',{net,stake,label:pay>0?`${win}番 ${h.name} 的中 ${odds.toFixed(1)}倍`:`はずれ（1着 ${win}番）`});
-    if(pay>0){Fx.win({net,stake,label:`${win}番 ${h.name}`});toast(`競馬 的中！ +${fmt(pay)}`,`${win}番 ${h.name} ・ 単勝 ${odds.toFixed(1)}倍`)}
+  Keiba.onSettle(({R,win,stake,pay,net,hits})=>{
+    const h=R.horses[win-1],hl=hits.map(x=>`${x.label} ${x.odds.toFixed(1)}倍`).join(' ・ ');
+    Rec.add('keiba',{net,stake,label:pay>0?`${hits[0].label} 的中`:`はずれ（1着 ${win}番）`});
+    if(pay>0){Fx.win({net,stake,label:hits[0].label});toast(`競馬 的中！ +${fmt(pay)}`,hl)}
     else toast(`競馬 はずれ（−${fmt(stake)}）`,`1着は ${win}番 ${h.name}`);
-    if(C3D.current===st)pay>0?say(`的中！ ${win}番 ${h.name}　+${fmt(pay)}`,`単勝 ${odds.toFixed(1)}倍`,'win'):say(`はずれ　1着は ${win}番 ${h.name}`,`賭け ${fmt(stake)}`,'lose');
+    if(C3D.current===st)pay>0?say(`的中！ +${fmt(pay)}`,hl,'win'):say(`はずれ　1着は ${win}番 ${h.name}`,`賭け合計 ${fmt(stake)}`,'lose');
   });
   C3D.area=()=>area;C3D.goArea=go;
 })();

@@ -27,7 +27,7 @@
   </header>
   <div class="track"><canvas id="cv" width="820" height="420" aria-label="上から見たコース"></canvas></div>
   <div class="live" id="live"></div>
-  <div class="msg" aria-live="polite"><p id="msg">馬を選んで単勝に賭けましょう<small>締切までなら何頭にでも賭けられます</small></p></div>
+  <div class="msg" aria-live="polite"><p id="msg">賭け方を選んで、馬に賭けましょう<small>単勝・複勝・馬連・ワイド・馬単・3連複・3連単</small></p></div>
   <section class="board" id="kb"></section>
   <div class="dock"><footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer></div>
 </main>
@@ -37,14 +37,23 @@
     <h2 id="rt">競馬のルール</h2>
     <h3>流れ</h3>
     <p>レースは2分30秒ごとに、遊んでいる全員で同じものが進みます。受付（90秒）→ レース（約40秒）→ 結果（15秒）。</p>
-    <h3>賭け方（単勝）</h3>
-    <ul><li>1着になる馬を当てます。金額を選んで、馬の「賭ける」を押します。何頭にでも、何回でも賭けられます</li><li>締切までは「取消」で戻せます</li><li>当たると「賭け金 × 単勝オッズ」が戻ります</li></ul>
+    <h3>賭け方（7種類）</h3>
+    <table>
+      <tr><td>単勝</td><td>1着になる馬</td></tr>
+      <tr><td>複勝</td><td>3着までに入る馬（当たりやすい）</td></tr>
+      <tr><td>馬連</td><td>1着と2着の2頭（順番はどちらでも）</td></tr>
+      <tr><td>ワイド</td><td>3着までに入る2頭（順番はどちらでも）</td></tr>
+      <tr><td>馬単</td><td>1着→2着を順番どおり</td></tr>
+      <tr><td>3連複</td><td>1〜3着の3頭（順番はどれでも）</td></tr>
+      <tr><td>3連単</td><td>1着→2着→3着を順番どおり（大穴）</td></tr>
+    </table>
+    <ul><li>上のボタンで賭け方を選び、単勝・複勝は馬の「賭ける」、2頭・3頭の式は表で馬を選んでから「賭ける」を押します（馬単・3連単は選んだ順が着順）。「人気の組み合わせ」からも選べます</li><li>何点でも賭けられ、締切までは「取消」で戻せます。当たると「賭け金 × オッズ」が戻ります</li><li>複勝とワイドは、ほかに何が3着までに入るかで配当が変わるので、オッズを幅で表示します</li></ul>
     <h3>オッズ（パリミュチュエル方式）</h3>
-    <ul><li>オッズは、全員の賭け金の合計から20%を引いた額を、その馬に賭けられた額で割ったものです。たくさん賭けられた馬ほどオッズが下がります</li><li>CPUの客（タナカさん、予想屋のテツ など）と、ほかのユーザーの賭けでオッズが刻々と変わります。締切の時点のオッズで払い戻されます</li><li>人気は見た目の実力で決まりますが、当日の調子は誰にも見えません。穴馬が勝つこともあります</li></ul>
+    <ul><li>オッズは、賭け方ごとの全員の賭け金の合計から控除（単勝・複勝20%、馬連・ワイド・馬単22.5%、3連複・3連単25%）を引いた額を、その馬（組み合わせ）に賭けられた額で割ったものです。たくさん賭けられたものほどオッズが下がります</li><li>CPUの客（タナカさん、予想屋のテツ など）と、ほかのユーザーの賭けでオッズが刻々と変わります。締切の時点のオッズで払い戻されます</li><li>人気は見た目の実力で決まりますが、当日の調子は誰にも見えません。穴馬が勝つこともあります</li></ul>
     <h3>脚質</h3>
     <p>逃げ：最初から前へ ・ 先行：前のほう ・ 差し：後半に伸びる ・ 追込：最後に一気に。</p>
     <h3>みんなで</h3>
-    <p>開くと自動で「みんなの競馬場」につながり、ほかのユーザーの賭けが見えます。「合言葉」から仲間だけの競馬場にもできます。3Dカジノの競馬場とも同じレースです。</p>
+    <p>開くと自動で「みんなの競馬場」につながり、ほかのユーザーの賭けが見えます。「合言葉」から仲間だけの競馬場にもできます。3Dカジノの競馬場とも同じレースです。</p><p>レースの進み具合は、サイトのサーバーの時刻に合わせているので、端末の時計がずれていても全員同じタイミングで見られます（「🕒 時計合わせ済み」と出ます）。</p>
   </div>
 </div>
 <script async src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
@@ -96,10 +105,10 @@ function frame(){const P=Keiba.phase();draw(P);
   if(P.ph==='bet'&&Math.ceil(P.left)===8&&lastLeft!==8)Fx.sound('fanfare');
   lastLeft=Math.ceil(P.left);lastPh=P.ph;requestAnimationFrame(frame)}
 let lastLeft=0;
-Keiba.onSettle(({R,win,stake,pay,odds,net})=>{
+Keiba.onSettle(({R,win,stake,pay,net,hits})=>{
   const h=R.horses[win-1];
-  if(pay>0){say(`的中！ ${win}番 ${h.name}　+${fmt(pay)}`,`単勝 ${odds.toFixed(1)}倍 ・ 賭け ${fmt(stake)}`,'win');Fx.win({net,stake,label:`${win}番 ${h.name}`})}
-  else say(`はずれ　1着は ${win}番 ${h.name}`,`賭け ${fmt(stake)} ・ 単勝 ${odds.toFixed(1)}倍`,'lose');
+  if(pay>0){say(`的中！ ${hits.map(x=>x.label).join('・')}　+${fmt(pay)}`,`${hits.map(x=>`${x.label} ${x.odds.toFixed(1)}倍`).join(' ・ ')} ・ 賭け合計 ${fmt(stake)}`,'win');Fx.win({net,stake,label:hits[0].label})}
+  else say(`はずれ　1着は ${win}番 ${h.name}`,`賭け合計 ${fmt(stake)}`,'lose');
 });
 Casino.initPage();
 requestAnimationFrame(frame);
