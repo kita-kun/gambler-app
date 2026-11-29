@@ -71,7 +71,7 @@ const C3D=(()=>{
     const tex=canvasTex(512,128,(g,W,H)=>{g.fillStyle='rgba(20,6,8,.9)';g.fillRect(0,0,W,H);g.strokeStyle=color;g.lineWidth=6;g.strokeRect(6,6,W-12,H-12);g.font='900 64px "Playfair Display",Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.shadowColor=color;g.shadowBlur=18;g.fillStyle=color;g.fillText(text,W/2,H/2+4)});
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:tex,transparent:true}));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m;
   }
-  sign('GAMBLER',0,4.6,-ROOM.z+.06,0,'#f7d774',7);
+  sign('カジノの王様',0,4.6,-ROOM.z+.06,0,'#f7d774',7);
 
   /* ---- 台（ステーション）と障害物 ---- */
   const stations=[],obstacles=[];

@@ -175,7 +175,7 @@
   for(let x=-SX;x<=SX;x+=8){const p=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,RH*ROWS+4.4,8),mat({color:0x9a9a9a,metalness:.5,roughness:.4}));p.position.set(x,(RH*ROWS+4.4)/2,standZ+ROWS*RD-.2);G.add(p)}
   const back=new THREE.Mesh(new THREE.BoxGeometry(SX*2+2,RH*ROWS+4.6,.4),concrete);back.position.set(0,(RH*ROWS+4.6)/2,standZ+ROWS*RD+.2);G.add(back);
   [-1,1].forEach(s=>{const w=new THREE.Mesh(new THREE.BoxGeometry(.4,RH*ROWS+4.6,ROWS*RD+.6),concrete);w.position.set(s*(SX+.9),(RH*ROWS+4.6)/2,standZ+ROWS*RD/2);G.add(w)});
-  const signTex=canvasTex(1024,128,(g,w,h)=>{g.fillStyle='#14361f';g.fillRect(0,0,w,h);g.strokeStyle='#d9b25f';g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);g.fillStyle='#f7d774';g.font='900 64px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('GAMBLER 競馬場',w/2,h/2+4)});
+  const signTex=canvasTex(1024,128,(g,w,h)=>{g.fillStyle='#14361f';g.fillRect(0,0,w,h);g.strokeStyle='#d9b25f';g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);g.fillStyle='#f7d774';g.font='900 64px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('カジノの王様 競馬場',w/2,h/2+4)});
   const ss=new THREE.Mesh(new THREE.PlaneGeometry(14,1.75),new THREE.MeshBasicMaterial({map:signTex}));ss.position.set(0,RH*ROWS+3.6,standZ-.7);ss.rotation.x=.12;ss.rotation.y=Math.PI;G.add(ss);
   ss.rotation.y=0;ss.position.z=standZ-.7;ss.lookAt(0,RH*ROWS+3.6,TZ);
   // 前の広場（エプロン）
