@@ -55,7 +55,7 @@ const Arena=(()=>{
         <ol>${(def.howto||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
         <details><summary>ルールをくわしく</summary>${def.rules||''}</details>
         <h4>始め方と賭け方（全ゲーム共通）</h4>
-        <ol><li>空いている席の「座る」→「準備OK」。席の全員が準備OKになると始まります（${def.min}〜${def.max}人）</li><li>人数が足りなければ、部屋の親が空席に「CPUを入れる」</li><li>賭け金（1人あたり）は、席にいる人ならだれでも好きな金額に変えられます。変えると全員の準備OKはやり直し</li><li>全員の賭け金の合計を、結果に応じて分けます。観戦している人は、始まる前の15秒間に勝つと思う人に賭けられます</li><li>自分の番で45秒なにもしないと、CPUが代わりに打ちます</li></ol>
+        <ol><li>空いている席の「座る」→「準備OK」。席の全員が準備OKになると始まります（${def.min}〜${def.max}人）</li><li>人数が足りなければ、空席に「CPUを入れる」（席の人ならだれでも）。入れなくても、全員が準備OKになると足りない分は自動でCPUが入ります</li><li>賭け金（1人あたり）は、席にいる人ならだれでも好きな金額に変えられます。変えると全員の準備OKはやり直し</li><li>全員の賭け金の合計を、結果に応じて分けます。観戦している人は、始まる前の15秒間に勝つと思う人に賭けられます</li><li>自分の番で45秒なにもしないと、CPUが代わりに打ちます</li></ol>
         <div style="text-align:center"><button type="button" data-k="howclose">閉じる</button></div>
       </div>
       <div class="ar-seats" data-k="seats"></div>
@@ -74,7 +74,7 @@ const Arena=(()=>{
 
     /* ---- 通信 ---- */
     function publish(){
-      const s={nm:myName(),want:me.want,ready:me.ready,pend:me.pend,bets:me.bets,sr:me.sr};
+      const s={nm:myName(),want:me.want,ready:me.ready,pend:me.pend,bets:me.bets,sr:me.sr,cr:me.cr};
       if(isHost()&&H)s.H=H;
       if(room)room.set(s);
       render();
@@ -91,7 +91,7 @@ const Arena=(()=>{
     // いちばん新しい親の状態を取りこむ
     function absorbHost(){for(const st of Object.values(peers)){const h=st&&st.H;if(h&&typeof h==='object'&&Array.isArray(h.seats)&&(h.v||0)>(H?H.v||0:-1))H=h}}
     function hostInit(){if(!H)H={v:1,seats:Array(def.max).fill(null),stake:def.stakes?def.stakes[1]:500,match:null,round:0}}
-    const everyone=()=>{const a={[myId]:{nm:myName(),want:me.want,ready:me.ready,pend:me.pend,bets:me.bets,sr:me.sr}};for(const[k,v]of Object.entries(peers))if(v)a[k]=v;return a};
+    const everyone=()=>{const a={[myId]:{nm:myName(),want:me.want,ready:me.ready,pend:me.pend,bets:me.bets,sr:me.sr,cr:me.cr}};for(const[k,v]of Object.entries(peers))if(v)a[k]=v;return a};
     const bump=()=>{H.v=(H.v||0)+1};
 
     /* ---- 親の仕事 ---- */
@@ -107,15 +107,22 @@ const Arena=(()=>{
         // 参加費の変更（席の人ならだれでも。変えたら全員の「準備OK」はやり直し）
         for(const[pid,st]of Object.entries(all)){const r=st.sr;if(!r||typeof r!=='object')continue;const v=Math.floor(+r.v),seated=H.seats.some(x=>x&&x.pid===pid);
           if(seated&&v>=10&&v<=1e7&&(r.t||0)>(H.srT||0)&&v!==H.stake){H.stake=v;H.srT=r.t;H.round=(H.round||0)+1;H.stakeBy=String(st.nm||'').slice(0,12);ch=true}else if((r.t||0)>(H.srT||0))H.srT=r.t}
-        // 開始：席の人が全員「準備OK」
-        const humans=H.seats.filter(s=>s&&!s.cpu),n=H.seats.filter(Boolean).length;
-        if(humans.length&&n>=def.min&&humans.every(s=>all[s.pid]&&all[s.pid].ready===H.round)){
+        // CPU の出し入れ（席の人ならだれでも。部屋の親がいなくても始められるように）
+        for(const[pid,st]of Object.entries(all)){const r=st.cr;if(!r||typeof r!=='object'||(r.t||0)<=(H.crT||0))continue;H.crT=r.t;const i=+r.i;
+          if(H.seats.some(x=>x&&x.pid===pid)&&i>=0&&i<def.max){if(H.seats[i]&&H.seats[i].cpu)H.seats[i]=null;else if(!H.seats[i])H.seats[i]={cpu:true,nm:CPU_NAMES[i%CPU_NAMES.length]};ch=true}}
+        // 開始：席の人が全員「準備OK」。人数が足りなければ空席に CPU を自動で入れる
+        const humans=H.seats.filter(s=>s&&!s.cpu);let n=H.seats.filter(Boolean).length;
+        const allReady=humans.length&&humans.every(s=>all[s.pid]&&all[s.pid].ready===H.round);
+        if(allReady&&n<def.min){for(let i=0;i<def.max&&n<def.min;i++)if(!H.seats[i]){H.seats[i]={cpu:true,nm:CPU_NAMES[i%CPU_NAMES.length]};n++}ch=true}
+        if(allReady&&n>=def.min){
           const seats=H.seats.map((s,i)=>s?{...s,i}:null).filter(Boolean);
           H.match={id:Math.random().toString(36).slice(2,10),seed:Math.floor(Math.random()*2**31),players:seats.map(s=>({nm:s.nm,pid:s.cpu?null:s.pid,cpu:!!s.cpu})),stake:H.stake,phase:'bet',log:[],t0:Date.now(),pool:null,result:null,round:H.round};
+          // 観戦している人がいなければ、賭けの受付を待たずにすぐ始める
+          const watchers=Object.entries(all).filter(([pid])=>!H.seats.some(x=>x&&x.pid===pid)).length;H.match.betSec=watchers?BET_SEC:2;
           hostTimers.bet=Date.now();ch=true;
         }
       }else{
-        if(M.phase==='bet'&&Date.now()-hostTimers.bet>BET_SEC*1000){
+        if(M.phase==='bet'&&Date.now()-(hostTimers.bet||0)>(M.betSec||BET_SEC)*1000){
           const t=crowd(M);for(const st of Object.values(all)){const b=st.bets;if(b&&b.mid===M.id&&b.b)for(const[k,v]of Object.entries(b.b)){const i=+k;if(i>=0&&i<t.length)t[i]+=Math.max(0,Math.min(1e9,Math.floor(+v||0)))}}
           M.pool={t,T:t.reduce((a,b)=>a+b,0)};M.phase='play';hostTimers.turn=Date.now();ch=true;
         }
@@ -176,7 +183,7 @@ const Arena=(()=>{
       if(a==='sit'){if(Casino.chips()<H.stake){say('チップが足りません',`参加費は ${fmt(H.stake)} です`,'lose');return}me.want=+v;me.ready=false;publish();if(!room)hostSelf()}
       if(a==='stand'){me.want=-1;me.ready=false;publish();if(!room)hostSelf()}
       if(a==='ready'){const on=me.ready!==H.round;if(on&&Casino.chips()<H.stake){say('チップが足りません',`参加費は ${fmt(H.stake)} です`,'lose');return}me.ready=on?H.round:false;publish();hostTick()}
-      if(a==='cpu'&&isHost()&&!H.match){const i=+v;H.seats[i]=H.seats[i]?null:{cpu:true,nm:CPU_NAMES[i%CPU_NAMES.length]};bump();publish()}
+      if(a==='cpu'&&!H.match){const i=+v;if(isHost()){H.seats[i]=H.seats[i]?null:{cpu:true,nm:CPU_NAMES[i%CPU_NAMES.length]};bump();publish()}else if(H.seats.some(x=>x&&x.pid===myId)){me.cr={i,t:Date.now()};publish()}else say('席に座るとCPUを出し入れできます','','lose')}
       if(a==='pass'){const p=prompt('合言葉（空欄で「みんなの遊技場」）',pass);if(p!==null)connect(p.trim())}
       if(a==='bet'){const M=H.match;if(!M||M.phase!=='bet')return;const amt=Math.min(betAmt,Casino.chips());if(amt<=0){say('チップが足りません','','lose');return}
         if(M.players[+v].pid===myId){say('自分には賭けられません','','lose');return}
@@ -197,11 +204,11 @@ const Arena=(()=>{
       // 席
       const seatsShow=M?M.players.map((p,i)=>({...p,i})):H.seats.map((s,i)=>s?{...s,i}:{empty:true,i});
       const seatsHtml=seatsShow.map(s=>{
-        if(s.empty)return `<div class="ar-seat"><b style="opacity:.5">空席 ${s.i+1}</b><div class="row">${mySeat<0?`<button type="button" data-a="sit" data-v="${s.i}">座る</button>`:''}${isHost()?`<button type="button" class="ghost" data-a="cpu" data-v="${s.i}">CPUを入れる</button>`:''}</div></div>`;
+        if(s.empty)return `<div class="ar-seat"><b style="opacity:.5">空席 ${s.i+1}</b><div class="row">${mySeat<0?`<button type="button" data-a="sit" data-v="${s.i}">座る</button>`:''}${isHost()||mySeat>=0?`<button type="button" class="ghost" data-a="cpu" data-v="${s.i}">CPUを入れる</button>`:''}</div></div>`;
         const mine=s.pid===myId,rd=!M&&!s.cpu&&all[s.pid]&&all[s.pid].ready===H.round;
         const info=M&&state&&def.seatInfo?def.seatInfo(state,s.i):'';
         return `<div class="ar-seat${mine?' me':''}${M&&turn===s.i?' turn':''}"><b>${s.cpu?'🤖 ':'👤 '}${esc(s.nm)}${mine?'（あなた）':''}</b><small>${M?esc(info):s.cpu?'CPU':rd?'✅ 準備OK':'準備中'}</small>
-          <div class="row">${!M&&mine?`<button type="button" class="${me.ready===H.round?'':'main'}" data-a="ready">${me.ready===H.round?'準備を取り消す':'準備OK'}</button><button type="button" class="ghost" data-a="stand">立つ</button>`:''}${!M&&s.cpu&&isHost()?`<button type="button" class="ghost" data-a="cpu" data-v="${s.i}">CPUを外す</button>`:''}</div></div>`}).join('');
+          <div class="row">${!M&&mine?`<button type="button" class="${me.ready===H.round?'':'main'}" data-a="ready">${me.ready===H.round?'準備を取り消す':'準備OK'}</button><button type="button" class="ghost" data-a="stand">立つ</button>`:''}${!M&&s.cpu&&(isHost()||mySeat>=0)?`<button type="button" class="ghost" data-a="cpu" data-v="${s.i}">CPUを外す</button>`:''}</div></div>`}).join('');
       setHtml(q('seats'),seatsHtml);
       // 親の設定
       const hk=JSON.stringify([!!M,H.stake,mySeat,isHost(),H.stakeBy]);
@@ -209,8 +216,8 @@ const Arena=(()=>{
         q('host').innerHTML=!M?`<span>賭け金（1人あたり）</span>${mySeat>=0?`<input type="number" min="10" step="10" inputmode="numeric" data-k="stake" value="${H.stake}" style="width:7em;font:inherit;text-align:center;border-radius:14px;border:1px solid rgba(217,178,95,.6);background:rgba(0,0,0,.3);color:inherit;min-height:30px">`:`<b>${fmt(H.stake)}</b>`}<span style="font-size:12px;opacity:.75">${def.min}〜${def.max}人 ・ 席の人ならだれでも金額を変えられます（変えると全員の準備OKはやり直し）${H.stakeBy?` ・ 最後に決めた人：${esc(H.stakeBy)}`:''}${isHost()?' ・ あなたが部屋の親（CPUの出し入れ）':''}</span>`:''}
       // 状態
       let st='',sub='';
-      if(!M){const n=H.seats.filter(Boolean).length;st=mySeat>=0?(me.ready===H.round?'ほかの人の準備を待っています':'「準備OK」を押すと始まります'):'空いている席に座ると参加できます';sub=`${n}/${def.max}人（${def.min}人から）・ 席の全員が準備OKで開始 ・ 勝ったら参加費の合計から取り分`}
-      else if(M.phase==='bet'){if(!betSeenAt)betSeenAt=Date.now();const left=Math.max(0,BET_SEC-Math.floor((Date.now()-betSeenAt)/1000));st=`まもなく開始（あと${left}秒）`;sub='観戦の人は、勝つと思うプレイヤーに賭けられます'}
+      if(!M){const n=H.seats.filter(Boolean).length;st=mySeat>=0?(me.ready===H.round?'ほかの人の準備を待っています':'「準備OK」を押すと始まります'):'空いている席に座ると参加できます';sub=`${n}/${def.max}人（${def.min}人から）・ 席の全員が準備OKで開始（足りない分はCPUが入ります）・ 勝ったら賭け金の合計から取り分`}
+      else if(M.phase==='bet'){if(!betSeenAt)betSeenAt=Date.now();const left=Math.max(0,(M.betSec||BET_SEC)-Math.floor((Date.now()-betSeenAt)/1000));st=`まもなく開始（あと${left}秒）`;sub='観戦の人は、勝つと思うプレイヤーに賭けられます'}
       else if(M.phase==='play'){betSeenAt=0;const P=M.players[turn];st=turn===-2?'早い者勝ち！':turn===inMatch?'あなたの番です':P?`${P.nm} の番`:'';sub=def.statusText?def.statusText(state,turn,inMatch):''}
       else{st='試合終了';sub=M.result&&M.result.text||''}
       setHtml(q('status'),`${esc(st)}<small>${esc(sub)}</small>`);
