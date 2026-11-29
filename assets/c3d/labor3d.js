@@ -22,7 +22,7 @@
   // 柱
   [-6.5,6.5].forEach(x=>[LZ-2.5,LZ+3].forEach(z=>{const c=new THREE.Mesh(new THREE.BoxGeometry(.6,H,.6),wallM);c.position.set(x,H/2,z);L.add(c)}));
   // 裸電球
-  L.add(new THREE.HemisphereLight(0x9a8f80,0x2a2520,.45));
+  L.add(new THREE.HemisphereLight(0x9a8f80,0x2a2520,.38));
   const bulbs=[];
   [[-8,LZ-3],[0,LZ-3],[8,LZ-3],[-4,LZ+4],[4,LZ+4]].forEach(([x,z])=>{
     const w=new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,.7,4),mat({color:0x222}));w.position.set(x,H-.35,z);L.add(w);
@@ -61,27 +61,48 @@
   for(let k=0;k<6;k++){const p=new THREE.Mesh(new THREE.BoxGeometry(.4,.3,.4),pm[k%2]);p.position.set(SRT.x-2.4+k*.9,1.06,SRT.z-1.3);L.add(p);parcels.push(p)}
   [[-1,'#d8392f'],[1,'#2f6ad8']].forEach(([s,c])=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.8,.6,.8),mat({color:0x6b5134}));b.position.set(SRT.x+s*3.1,.3,SRT.z-1.3);L.add(b);const t=new THREE.Mesh(new THREE.BoxGeometry(.82,.12,.82),mat({color:new THREE.Color(c)}));t.position.set(SRT.x+s*3.1,.56,SRT.z-1.3);L.add(t)});
 
-  /* ---- 働いている人たちと班長 ---- */
+  /* ---- 働いている人たちと班長（このアプリのオリジナルデザイン） ---- */
   const workers=[];
-  const uniform=0x6a6e5a,helmetM=mat({color:0xe0b84a,roughness:.4});
+  const suitM=mat({color:0x5a6068,roughness:.95}),helmetM=mat({color:0xd8b040,roughness:.6}),towelM=mat({color:0xe8e4d8,roughness:1});
+  // 胸と背中の番号ワッペン
+  const patch=no=>new THREE.MeshBasicMaterial({map:canvasTex(128,64,(g,w,h)=>{g.fillStyle='#d8d4c4';g.fillRect(0,0,w,h);g.strokeStyle='#333';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);g.fillStyle='#1b1916';g.font='900 34px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(String(no).padStart(3,'0'),w/2,h/2+2)})});
+  // ディーラーの人形から、ベストとネクタイを外して作業着にする
+  function strip(w,suit){w.g.traverse(o=>{if(!o.isMesh)return;const c=o.material.color&&o.material.color.getHex();if(c===0x7a1f2b||c===0xc8202f)o.visible=false;else if(o.geometry.type==='CylinderGeometry'&&c===0x6a6e5a)o.material=suit})}
   function worker(x,z,ry,kind){
-    const w=dealer(x,z,ry,uniform);L.attach(w.g);w.auto=false;
+    const w=dealer(x,z,ry,0x6a6e5a);L.attach(w.g);w.auto=false;strip(w,suitM);
     const hm=new THREE.Mesh(new THREE.SphereGeometry(.18,14,10,0,Math.PI*2,0,Math.PI/2),helmetM);hm.position.y=1.76;w.g.add(hm);
+    const tw=new THREE.Mesh(new THREE.TorusGeometry(.17,.045,8,16),towelM);tw.rotation.x=Math.PI/2;tw.position.y=1.52;w.g.add(tw);
+    const no=100+Math.floor(Math.random()*900),pm=patch(no);
+    [[.26,0],[-.26,Math.PI]].forEach(([z2,r])=>{const pl=new THREE.Mesh(new THREE.PlaneGeometry(.2,.1),pm);pl.position.set(0,1.28,z2);pl.rotation.y=r;w.g.add(pl)});
     if(kind==='dig'){const pk=new THREE.Group();const h=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.8,6),mat({color:0x7a5a32}));h.position.y=-.4;pk.add(h);const hd=new THREE.Mesh(new THREE.BoxGeometry(.5,.05,.05),mat({color:0x999,metalness:.7}));hd.position.y=-.8;pk.add(hd);pk.position.y=-.55;w.armR.add(pk)}
-    workers.push({w,kind,ph:Math.random()*6});return w;
+    if(kind==='carry'){const sack=new THREE.Mesh(new THREE.BoxGeometry(.5,.28,.34),mat({color:0x8a7a5a,roughness:1}));sack.position.set(.12,1.72,0);sack.rotation.z=-.2;w.g.add(sack)}
+    if(kind==='rest'){w.g.position.y=-.45;const crate=new THREE.Mesh(new THREE.BoxGeometry(.6,.45,.5),mat({color:0x6b5134}));crate.position.set(x,.22,z-.05);L.add(crate);w.g.rotation.x=.25;w.head.rotation.x=.5}
+    const o={w,kind,ph:Math.random()*6,x0:x,z0:z,ry};workers.push(o);return w;
   }
   worker(DIG.x-1.6,DIG.z+.9,Math.PI,'dig');worker(DIG.x+1.2,DIG.z+1.1,Math.PI*.9,'dig');
   worker(STK.x+1.4,STK.z-.4,-Math.PI/2,'carry');
   worker(SRT.x-.8,SRT.z-.5,Math.PI,'sort');worker(SRT.x+1.2,SRT.z-.5,Math.PI,'sort');
-  // 班長（サングラス）
-  const boss=dealer(-HX+2.2,LZ+5.2,Math.PI/2+.4,0x2a2a2a);L.attach(boss.g);
-  {const gl=new THREE.Mesh(new THREE.BoxGeometry(.3,.06,.04),mat({color:0x050505,metalness:.8,roughness:.2}));gl.position.set(0,1.75,.15);boss.g.add(gl);boss.head.rotation.y=0}
+  worker(-HX+1.4,LZ-.5,Math.PI/2,'rest');worker(HX-1.4,LZ+2.5,-Math.PI/2,'rest');
+  // 班長：がっしりした体、白いヘルメットに赤い線、「班長」の腕章、バインダーと笛と拡声器。作業場を見回る
+  const boss=dealer(-6,LZ+1.6,0,0x3a2e24);L.attach(boss.g);boss.auto=false;strip(boss,mat({color:0x3a2e24,roughness:.9}));
+  boss.g.scale.set(1.22,1.05,1.22);
+  {const hb=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10,0,Math.PI*2,0,Math.PI/2),mat({color:0xf2f0ea,roughness:.4}));hb.position.y=1.76;boss.g.add(hb);
+   const st=new THREE.Mesh(new THREE.TorusGeometry(.17,.02,6,20),mat({color:0xc8202f}));st.rotation.x=Math.PI/2;st.position.y=1.8;boss.g.add(st);
+   const band=new THREE.Mesh(new THREE.CylinderGeometry(.062,.062,.1,10,1,true),new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:canvasTex(128,32,(g,w,h)=>{g.fillStyle='#c8202f';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='900 24px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('班長 班長',w/2,h/2+1)})}));band.position.y=-.15;boss.armL.add(band);
+   const clip=new THREE.Mesh(new THREE.BoxGeometry(.2,.28,.02),mat({color:0x6a4a2a}));clip.position.set(0,-.6,.08);clip.rotation.x=-.5;boss.armL.add(clip);
+   const paper=new THREE.Mesh(new THREE.PlaneGeometry(.17,.22),mat({color:0xf4f0e4}));paper.position.set(0,-.6,.095);paper.rotation.x=-.5;boss.armL.add(paper);
+   const wh=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.08,8),mat({color:0xc0c0c0,metalness:.8}));wh.rotation.z=Math.PI/2;wh.position.set(.06,1.36,.24);boss.g.add(wh);
+   const mg=new THREE.Group();const cone=new THREE.Mesh(new THREE.CylinderGeometry(.12,.05,.3,12,1,true),mat({color:0xf2f0ea,side:THREE.DoubleSide}));cone.rotation.x=Math.PI/2;cone.position.z=.15;mg.add(cone);mg.position.set(0,-.6,.05);boss.armR.add(mg)}
   const bubble=(()=>{const cv=document.createElement('canvas');cv.width=640;cv.height=160;const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;
-    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sp.scale.set(2.2,.55,1);sp.position.set(-HX+2.2,2.45,LZ+5.2);L.add(sp);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sp.scale.set(2.2,.55,1);sp.position.set(-6,2.55,LZ+1.6);L.add(sp);
     sp.userData.say=t=>{const g=cv.getContext('2d');g.clearRect(0,0,640,160);g.fillStyle='rgba(255,255,255,.95)';Kit.rr(g,8,8,624,120,24);g.fill();g.beginPath();g.moveTo(300,126);g.lineTo(320,156);g.lineTo(340,126);g.fill();g.fillStyle='#1b1916';g.font='900 34px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,320,70,600);tex.needsUpdate=true};
     return sp})();
-  const BOSS_LINES=['働かざる者、賭けるべからず','日当は成績しだいだ','休むな、手を動かせ','稼いだら上で取り返してこい','リズムよく掘れ、連打は損だ'];
+  const BOSS_LINES=['手を止めるな、日当が逃げるぞ','汗は裏切らん。チップもな','ノルマまであと少しだ','休憩はまだ先だぞ','掘れ掘れ、地上の灯りが待ってるぞ','サボった分は日当から引くからな','リズムよく掘れ、連打は損だ'];
   bubble.userData.say(BOSS_LINES[0]);let bossT=0,bossI=0;
+  // 舞う土ぼこり
+  const dustN=260,dp=new Float32Array(dustN*3);for(let k=0;k<dustN;k++){dp[k*3]=(Math.random()-.5)*HX*2;dp[k*3+1]=Math.random()*H;dp[k*3+2]=LZ+(Math.random()-.5)*HZ*2}
+  const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+  const dust=new THREE.Points(dg,new THREE.PointsMaterial({color:0xd8c8a0,size:.035,transparent:true,opacity:.5,depthWrite:false}));L.add(dust);
 
   /* ---- 出入り口（カジノ ⇄ 地下） ---- */
   const DOOR_C={x:-12,z:-ROOM.z+.06};
@@ -108,7 +129,7 @@
       approach:new THREE.Vector3(P.x,0,P.z+.9),
       seat:{pos:new THREE.Vector3(P.x,1.9,P.z+2.8),look:new THREE.Vector3(P.x,1.3,P.z-2)},shift:.3,
       busy:()=>!!(api&&api.busy()),
-      enter(el){api=Labor.mount(el,{onMsg:(t,s,c)=>say(t,s,c),onPay:w=>{bubble.userData.say(w>=200?'ほう、やるじゃないか':w>0?'よし、次だ':'それじゃ日当は出せん')}});
+      enter(el){api=Labor.mount(el,{onMsg:(t,s,c)=>say(t,s,c),onPay:w=>{bubble.userData.say(w>=200?'ほう、なかなかやるじゃないか':w>0?'よし、次の作業だ':'それじゃ日当は出せんな')}});
         say(`${j.name}の現場です`,j.desc);},
       leave(){api=null},
     });
@@ -120,13 +141,21 @@
     requestAnimationFrame(loop);
     if(C3D.area&&C3D.area()!=='labor')return;
     t+=1/60;
-    workers.forEach(({w,kind,ph})=>{const s=Math.sin(t*(kind==='dig'?4:2.5)+ph);
+    workers.forEach(o=>{const{w,kind,ph}=o,s=Math.sin(t*(kind==='dig'?4:2.5)+ph);
       if(kind==='dig'){w.armR.rotation.x=-1.6-s*.9;w.armL.rotation.x=-1.4-s*.7;w.g.rotation.x=s*.04}
       else if(kind==='sort'){w.armR.rotation.x=-1.2+s*.4;w.armL.rotation.x=-1.2-s*.4}
-      else{w.armR.rotation.x=-1.3;w.armL.rotation.x=-1.3;w.g.position.y=Math.abs(s)*.03}});
+      else if(kind==='carry'){// 資材を担いで行ったり来たり
+        const k=(Math.sin(t*.35+ph)+1)/2;w.g.position.x=o.x0-k*3.2;w.g.rotation.y=Math.cos(t*.35+ph)>0?Math.PI/2:-Math.PI/2;w.g.position.y=Math.abs(Math.sin(t*5))*.03;w.armR.rotation.x=-2.6;w.armL.rotation.x=Math.sin(t*5)*.4}
+      else{// 休憩：ときどき汗をぬぐう
+        const wipe=Math.sin(t*.6+ph)>.7;w.armR.rotation.x=wipe?-2.4:-.3;w.armR.rotation.z=wipe?-.6:.12;w.head.rotation.x=wipe?.15:.5}});
+    // 班長の見回り
+    {const k=Math.sin(t*.18),x=-6+k*7,dir=Math.cos(t*.18)>0?1:-1,stop=Math.abs(Math.cos(t*.18))<.25;
+     boss.g.position.x=x;boss.g.rotation.y=stop?Math.PI:dir>0?Math.PI/2:-Math.PI/2;boss.g.position.y=stop?0:Math.abs(Math.sin(t*4))*.02;
+     boss.armR.rotation.x=stop?-1.9:-.3+Math.sin(t*4)*.3;boss.armL.rotation.x=-1.1;bubble.position.x=x}
+    {const a=dust.geometry.attributes.position.array;for(let k=0;k<dustN;k++){a[k*3+1]+=Math.sin(t+k)*.002-.001;a[k*3]+=Math.cos(t*.5+k)*.002;if(a[k*3+1]<0)a[k*3+1]=H}dust.geometry.attributes.position.needsUpdate=true}
     hook.position.x=Math.sin(t*.7)*1.2;
     parcels.forEach(p=>{p.position.x+=1/60*.7;if(p.position.x>SRT.x+2.5)p.position.x-=5.4});
-    bulbs.forEach(b=>{const f=Math.random()<.004?.3:1;b.l.intensity=1.1*f+Math.sin(t*3+b.ph)*.04});
+    bulbs.forEach(b=>{const f=Math.random()<.008?.25:1;b.l.intensity=1.1*f+Math.sin(t*3+b.ph)*.04});
     if((bossT-=1/60)<=0){bossT=6;bossI=(bossI+1)%BOSS_LINES.length;bubble.userData.say(BOSS_LINES[bossI])}
   })();
 })();
