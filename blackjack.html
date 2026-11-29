@@ -138,7 +138,7 @@ footer button{background:none;border:0;color:var(--muted);text-decoration:underl
       <button class="btn" id="double">ダブル<small>D</small></button>
       <button class="btn main" id="next">次のゲーム<small>Enter</small></button>
     </div>
-    <footer><span id="modeLine">ひとりで遊んでいます</span><span><button id="leave">メニューに戻る</button> ・ <button id="reset">チップを1,000に戻す</button></span></footer>
+    <footer><span id="modeLine">ひとりで遊んでいます</span><span><button id="leave">メニューに戻る</button> ・ <a href="labor.html">地下労働で稼ぐ</a></span></footer>
   </div>
 </main>
 
@@ -503,7 +503,7 @@ function render(){
   if(multi&&!g){m='部屋に接続しています…';sub='ホストの準備を待っています'}
   else if(!g){m=''}
   else if(g.phase==='bet'){
-    if(me.chips<=0){m='チップがなくなりました';sub='下の「チップを1,000に戻す」で再開できます';cls='lose'}
+    if(me.chips<=0){m='チップがなくなりました';sub='ゲーム一覧の「地下労働」で稼げます';cls='lose'}
     else if(multi&&me.spec){m='観戦中';sub=players().length?'みんなが賭け金を決めています':'まだ遊んでいる人がいません'}
     else if(!multi){m='チップを置いて「配る」を押してください';sub='手札を21に近づけ、ディーラーより高ければ勝ち'}
     else if(host){const n=players().filter(p=>!p.sameTab&&p.presence.ready===readyKey(g)).length;m=`準備OK ${n}人`;sub='賭け金を決めて「配る」を押すと、準備OKの人と一緒に始まります'}
@@ -548,7 +548,7 @@ $('maxb').onclick=()=>{const g=curGame();if(!g||g.phase!=='bet'||me.chips<=0)ret
 $('deal').onclick=deal;$('ready').onclick=toggleReady;
 $('hit').onclick=()=>myAct('hit');$('stand').onclick=()=>myAct('stand');$('double').onclick=()=>myAct('double');
 $('next').onclick=()=>{if(isHost()&&G&&G.phase==='done')nextRound()};
-$('reset').onclick=()=>{me.chips=START;me.wins=0;me.losses=0;me.bet=0;me.ready='';save();pushMe();render()};
+
 $('leave').onclick=leave;
 $('soloBtn').onclick=startSolo;$('joinBtn').onclick=joinRoom;
 $('passIn').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});

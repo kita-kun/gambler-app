@@ -187,8 +187,8 @@
   for(let k=0;k<24;k++){const r=5+k%3,x=-SX+2+((k*7.3)%(SX*2-4));const ch=dealer(x,standZ+r*RD+.55,Math.PI,CP[k%CP.length]);ch.y0=RH*(r+1)-.55;ch.g.position.y=ch.y0;G.attach(ch.g);crowd.push(ch)}
 
   /* ---- ドア（カジノ ⇄ 競馬場） ---- */
-  function door(x,z,ry,label,inG){
-    const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;(inG?G:scene).add(g);
+  function door(x,z,ry,label,inG,parent){
+    const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;(parent||(inG?G:scene)).add(g);
     const fm=mat({color:0xd9b25f,metalness:.8,roughness:.3});
     [-1,1].forEach(s=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.16,2.7,.2),fm);p.position.set(s*.92,1.35,.08);g.add(p)});
     const tp=new THREE.Mesh(new THREE.BoxGeometry(2,.18,.2),fm);tp.position.set(0,2.7,.08);g.add(tp);
@@ -208,18 +208,23 @@
   const fade=document.createElement('div');fade.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:8';document.body.appendChild(fade);
   const casinoFog=scene.fog,casinoBg=scene.background;
   const trackFog=new THREE.Fog(0xcfe6f5,90,240),trackBg=new THREE.Color(0xa9d3f2);
+  // ほかのエリア（地下労働施設など）はあとから登録できる：{group, fog, bg, far, enter(), toCasino(), msg:[見出し,説明]}
+  const extra={};
+  C3D.addArea=(name,def)=>{extra[name]=def;def.group.visible=false};
+  C3D.addCasinoObj=o=>{casinoObjs.push(o);o.visible=area==='casino'};
   async function go(to){
     if(document.pointerLockElement)document.exitPointerLock();
     fade.style.opacity='1';await new Promise(r=>setTimeout(r,C3D.reduce()?0:380));
-    area=to;const T=to==='track';
-    casinoObjs.forEach(o=>o.visible=!T);G.visible=T;
-    scene.fog=T?trackFog:casinoFog;scene.background=T?trackBg:casinoBg;camera.far=T?300:120;camera.updateProjectionMatrix();
-    if(T){C3D.bounds={x0:-SX+.6,x1:SX-.6,z0:ZS+.7,z1:standZ-.5};player.pos.set(DOOR_T.x+.4,1.6,standZ-1.5);player.yaw=-.5}
-    else{C3D.bounds=null;player.pos.set(DOOR_C.x,1.6,DOOR_C.z+1.6);player.yaw=Math.PI}
+    const from=area;area=to;const T=to==='track',X=extra[to];
+    casinoObjs.forEach(o=>o.visible=to==='casino');G.visible=T;for(const[k,d]of Object.entries(extra))d.group.visible=k===to;
+    scene.fog=X?X.fog:T?trackFog:casinoFog;scene.background=X?X.bg:T?trackBg:casinoBg;camera.far=X?X.far:T?300:120;camera.updateProjectionMatrix();
+    if(X)X.enter();
+    else if(T){C3D.bounds={x0:-SX+.6,x1:SX-.6,z0:ZS+.7,z1:standZ-.5};player.pos.set(DOOR_T.x+.4,1.6,standZ-1.5);player.yaw=-.5}
+    else{C3D.bounds=null;if(extra[from])extra[from].toCasino();else{player.pos.set(DOOR_C.x,1.6,DOOR_C.z+1.6);player.yaw=Math.PI}}
     player.pitch=-.05;Online.push&&Online.push();
     setTimeout(()=>fade.style.opacity='0',60);
     Fx.sound('stop');
-    toast(T?'競馬場に来ました':'カジノに戻りました',T?'スタンド前の「観戦席」に座ると賭けられます':'');
+    if(X)toast(...X.msg);else toast(T?'競馬場に来ました':'カジノに戻りました',T?'スタンド前の「観戦席」に座ると賭けられます':'');
   }
   addStation({id:'door-track',name:'競馬場へ',verb:'ドアを通る',group:null,center:new THREE.Vector3(DOOR_C.x,0,DOOR_C.z),radius:0,reach:1.8,
     approach:new THREE.Vector3(DOOR_C.x,0,DOOR_C.z+1.2),use:()=>go('track')});
@@ -299,5 +304,5 @@
     else toast(`競馬 はずれ（−${fmt(stake)}）`,`1着は ${win}番 ${h.name}`);
     if(C3D.current===st)pay>0?say(`的中！ +${fmt(pay)}`,hl,'win'):say(`はずれ　1着は ${win}番 ${h.name}`,`賭け合計 ${fmt(stake)}`,'lose');
   });
-  C3D.area=()=>area;C3D.goArea=go;
+  C3D.area=()=>area;C3D.goArea=go;C3D.toast=toast;C3D.makeDoor=door;
 })();

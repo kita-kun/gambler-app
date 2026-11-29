@@ -142,7 +142,7 @@ body.spectating .cabinet{display:none}
   <section class="others" id="othersBox"><h2>テーブルのみんな（名前をタップで観戦）</h2><div class="seatlist" id="tbSeats"></div></section>
 
   <div class="dock">
-    <footer><span>チップは全ゲーム共通です</span><button id="reset">チップを1,000に戻す</button></footer>
+    <footer><span>チップは全ゲーム共通です</span><a href="labor.html">チップが足りない？ → 地下労働で稼ぐ</a></footer>
   </div>
 </main>
 
@@ -244,7 +244,7 @@ function spin(){
   if(busy)return;
   {const b=myBattle();if(b&&b.phase==='play'&&isPart(b)&&myBt.spins>=b.turns){say('あなたは回し終わりました','ほかの人が終わるのを待っています');return}}
   const battling=inBattle();
-  if(bet>balance()){say('チップが足りません',battling?'対戦チップが足りません':'下の「チップを1,000に戻す」で再開できます','lose');return}
+  if(bet>balance()){say('チップが足りません',battling?'対戦チップが足りません':'下の「地下労働で稼ぐ」から稼げます','lose');return}
   busy=true;stake=bet;spinInBattle=battling;
   if(battling)myBt={...myBt,bank:myBt.bank-stake};else Casino.add(-stake);
   ui();

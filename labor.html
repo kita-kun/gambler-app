@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地下労働</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/casino.css">
+<style>
+/* VOICE: 裸電球とコンクリート。ぶっきらぼうな班長。
+   IDEA: カジノの華やかさの裏側。汗をかいた分だけチップが戻る。
+   COLOUR and TYPE: 打ちっぱなしの灰色、錆びた鉄、注意喚起の黄色。 */
+:root,:root[data-theme]{--bg:#121110;--felt:#3a352e;--felt2:#1b1916;--muted:#b9b0a0;--line:color-mix(in srgb,#e0b84a 45%,transparent)}
+.hazard{height:10px;border-radius:5px;background:repeating-linear-gradient(-45deg,#e0b84a 0 14px,#1b1916 14px 28px);opacity:.85}
+.boss{display:flex;gap:10px;align-items:flex-start;background:rgba(0,0,0,.3);border:1px solid #5a5246;border-radius:14px;padding:10px 12px;font-size:14px}
+.boss b{color:#e0b84a;white-space:nowrap}
+.work{width:100%;max-width:820px;margin:0 auto;background:rgba(0,0,0,.25);border:1px solid #5a5246;border-radius:16px;padding:12px}
+</style>
+</head>
+<body>
+<main class="table">
+  <header>
+    <div class="brand"><a class="back" href="./">← ゲーム一覧</a><h1>地下労働</h1><button class="btn mini" id="rulesBtn">ルール</button></div>
+    <div class="bank"><span>チップ</span><b data-chips>1,000</b></div>
+  </header>
+  <div class="hazard" aria-hidden="true"></div>
+  <div class="boss"><b>班長</b><span id="boss">チップが尽きたか。ここでは働いた分だけ日当（チップ）を払う。好きな作業を選べ。</span></div>
+  <div class="msg" aria-live="polite"><p id="msg">作業を選んでください<small>1シフト30秒前後。成績に応じて日当が出ます</small></p></div>
+  <section class="work" id="work"></section>
+  <div class="dock"><footer><span>チップは全ゲーム共通です</span><a href="./">カジノへ戻る</a></footer></div>
+</main>
+<div class="overlay hidden" id="rules" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="panel">
+    <button class="x" id="rulesClose" aria-label="閉じる">×</button>
+    <h2 id="rt">地下労働のルール</h2>
+    <p>チップはもう1,000に戻せません。チップが足りなくなったら、ここで働いて稼ぎます。何回でも働けます。</p>
+    <h3>⛏️ 掘削作業（30秒）</h3>
+    <p>タップ（スペースキー）で岩を掘ります。連打しすぎるとスタミナが切れて「へばり」、しばらく掘れません。0.15〜0.4秒くらいの間隔でリズムよく掘ると、深く掘れます。たまに古いコイン（お宝）が出ます。日当は10cmごとに2チップ。</p>
+    <h3>🧱 積み上げ作業（外すまで）</h3>
+    <p>左右に動く資材を、タップで下の段に重ねます。はみ出した分は切り落とされ、だんだん細くなります。完全に外れたら終了。日当は1段12チップ、ぴったり重ねると+8。</p>
+    <h3>📦 仕分け作業（30秒）</h3>
+    <p>流れてくる荷物を、画面の左右タップ（←→キー）で箱に分けます。最初は「赤→左、青→右」。15秒で班長がルールを入れ替えます。正解8チップ、間違い−10、取りこぼし−4。</p>
+    <p>途中でやめても、そこまでの日当はもらえます。</p>
+  </div>
+</div>
+<script src="assets/fx.js"></script>
+<script src="assets/casino.js"></script>
+<script src="assets/labor.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const {fmt,esc}=Casino;
+const say=(t,sub='',cls='')=>{const p=$('msg');p.className=cls;p.innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')};
+const LINES=['よし、次だ。手を止めるな。','悪くない。その調子で稼いでこい。','……まあ、今日はこのくらいで勘弁してやる。','楽して稼げるところなんて、地上にはないぞ。'];
+Labor.mount($('work'),{onMsg:say,onPay:(w)=>{$('boss').textContent=w>=200?'ほう、やるじゃないか。上でその運を試してこい。':w>0?LINES[Math.floor(Math.random()*LINES.length)]:'それじゃ日当は出せないな。もう一回だ。'}});
+Casino.initPage();
+}
+</script>
+</body>
+</html>

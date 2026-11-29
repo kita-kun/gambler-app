@@ -97,7 +97,7 @@
   }
   async function spin(){
     const M=cur;if(!M||busy)return;
-    if(bet>Casino.chips()){say('チップが足りません','下の「チップを1,000に戻す」で再開できます','lose');return}
+    if(bet>Casino.chips()){say('チップが足りません','奥の壁の「⛏ 地下労働」のドアから働きに行けます','lose');return}
     busy=true;const stake=bet;Casino.add(-stake);ui();
     Object.values(M.lines).forEach(l=>{l.material.opacity=LINE_IDLE;l.scale.y=1});M.party=0;
     const longFz=rnd()<1/10000;

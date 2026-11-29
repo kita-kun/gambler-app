@@ -17,7 +17,6 @@ const Casino=(()=>{
     $('rulesClose')?.addEventListener('click',close);
     $('rules')?.addEventListener('click',e=>{if(e.target===$('rules'))close()});
     document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-    $('reset')?.addEventListener('click',()=>{set(START);opts.onReset&&opts.onReset()});
     addEventListener('storage',e=>{if(e.key===KEY){const v=ls.get(KEY);if(typeof v==='number'){chips=v;paint()}}});
     paint();
   }
